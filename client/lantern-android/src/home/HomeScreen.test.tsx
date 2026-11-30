@@ -311,7 +311,7 @@ describe('Home', () => {
     expect(await screen.findByText('Science')).toBeOnTheScreen();
   });
 
-  it('shows a loading state, never the error, while the Child’s content is still being made', async () => {
+  it('shows the failure with Try again when the Child’s Class has no content', async () => {
     answerLikeTheApi(get, await registerFamilyOnThisPhone());
     const answer = get.getMockImplementation();
     get.mockImplementation(async (path: string, schema: unknown) => {
@@ -329,8 +329,8 @@ describe('Home', () => {
       />,
     );
 
-    expect(await screen.findByText("Getting Aarya's Subjects ready…")).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeOnTheScreen();
+    expect(await screen.findByText("Can't load the Subjects")).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
   });
 
   it('offers Unlock your Family on a phone with no Family key, and asks the API for nothing', async () => {

@@ -14,14 +14,14 @@ import { HomeTabs } from './HomeTabs';
 import { SubjectPill } from './SubjectPill';
 import { SubjectSheet } from './SubjectSheet';
 import type { ChaptersList } from './useChapters';
-import type { HomeChild, SwitcherChild } from './useHome';
+import type { HomeChild } from './useHome';
 import { TopBar } from '../shared/ui/TopBar';
 
 const LOAD_MORE_AT_REMAINING = 0.5;
 
 type Props = {
   activeChild: HomeChild | null;
-  switcherChildren: SwitcherChild[];
+  switcherChildren: HomeChild[];
   subjects: Subject[];
   subjectId: string | null;
   chapters: ChaptersList;

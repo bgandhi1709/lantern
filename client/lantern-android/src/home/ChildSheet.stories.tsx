@@ -22,11 +22,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const TwoChildren: Story = {};
-export const OneStillBeingMade: Story = {
-  args: {
-    switcherChildren: [TWO_CHILDREN[0], { ...TWO_CHILDREN[1], stillBeingMade: true }],
-  },
-};
 export const SixChildren: Story = {
   args: { switcherChildren: SIX_CHILDREN, onAddChild: undefined },
 };
