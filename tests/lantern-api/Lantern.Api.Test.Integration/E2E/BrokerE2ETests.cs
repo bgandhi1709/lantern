@@ -38,17 +38,17 @@ public sealed class BrokerE2ETests(RegisteredFamilyFixture fixture) : IClassFixt
     {
         using var broker = Broker();
         var marker = $"poison-{Guid.NewGuid():N}";
-        var before = await PublishedAsync(broker, "create-workspace-delay");
+        var before = await PublishedAsync(broker, "remove-family-delay");
 
         var published = await broker.PostAsync(
             $"exchanges/%2F/{Exchange}/publish",
-            Json(new { routing_key = "create-workspace", payload = marker, payload_encoding = "string", properties = new { } })
+            Json(new { routing_key = "remove-family", payload = marker, payload_encoding = "string", properties = new { } })
         );
         published.EnsureSuccessStatusCode();
 
         var parked = new List<string>();
         Assert.True(await WaitAsync(async () => HasSeen(parked, await TakeAsync(broker, "parking"), marker)), "The failing action was not parked.");
-        Assert.True(await PublishedAsync(broker, "create-workspace-delay") - before >= RetryLimit + 1, "The failing action was not retried through the delay queue.");
+        Assert.True(await PublishedAsync(broker, "remove-family-delay") - before >= RetryLimit + 1, "The failing action was not retried through the delay queue.");
     }
 
     [Fact]
@@ -67,11 +67,9 @@ public sealed class BrokerE2ETests(RegisteredFamilyFixture fixture) : IClassFixt
                 new ChildAddModel { ChildId = id, Name = "locked-fan", ClassLevel = 6, BirthYear = "locked-year", School = "locked-school" }
             );
             Assert.Equal(HttpStatusCode.Created, added.StatusCode);
-            var marker = new BlobServiceClient(AzuriteBlobs)
-                .GetBlobContainerClient("family")
-                .GetBlobClient($"{fixture.Family.FamilyId:D}/{id:D}/6/class.json");
-            Assert.True(await WaitAsync(async () => await marker.ExistsAsync()), "The Workspace was not started.");
-
+            var marker = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family").GetBlobClient($"{fixture.Family.FamilyId:D}/{id:D}/media/sample.bin");
+            await new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family").CreateIfNotExistsAsync();
+            await marker.UploadAsync(BinaryData.FromString("{}"), overwrite: true);
             var deleted = await fixture.DeleteChildWithCodeAsync(id);
             Assert.Equal(HttpStatusCode.Accepted, deleted.StatusCode);
 

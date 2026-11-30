@@ -29,9 +29,10 @@ public sealed class ChildManagementE2ETests(RegisteredFamilyFixture fixture) : I
             new ChildAddModel { ChildId = id, Name = "locked-kavya", ClassLevel = 6, BirthYear = "locked-year", School = "locked-school" }
         );
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
-        var container = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family");
-        var marker = container.GetBlobClient($"{fixture.Family.FamilyId:D}/{id:D}/6/class.json");
-        Assert.True(await WaitAsync(async () => await marker.ExistsAsync()), "The worker did not start the Workspace in time.");
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.GetAsync(new Uri($"/v1/children/{id}/subjects", UriKind.Relative))).StatusCode);
+        var marker = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family").GetBlobClient($"{fixture.Family.FamilyId:D}/{id:D}/media/sample.bin");
+        await new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family").CreateIfNotExistsAsync();
+        await marker.UploadAsync(BinaryData.FromString("{}"), overwrite: true);
 
         var edited = await fixture.Client.PutAsJsonAsync(
             new Uri($"/v1/family/children/{id}", UriKind.Relative),

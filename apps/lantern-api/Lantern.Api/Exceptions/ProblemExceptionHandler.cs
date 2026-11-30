@@ -78,7 +78,7 @@ internal sealed class ProblemExceptionHandler(ILogger<ProblemExceptionHandler> l
             LanternErrorCode.ChildDeleting => (HttpStatusCode.Conflict, "child-deleting", "Child is being deleted", "This child is being deleted."),
             LanternErrorCode.FamilyIdTaken => (HttpStatusCode.Conflict, "family-id-taken", "Family id taken", "A family with this id already exists."),
             LanternErrorCode.ClassNotAvailable => (HttpStatusCode.BadRequest, "class-not-available", "Class not available", "Lantern does not have books for this Class on the Family's Board yet."),
-            LanternErrorCode.ContentNotReady => (HttpStatusCode.Conflict, "content-not-ready", "Content not ready", "This child's books are still being prepared. Try again shortly."),
+            LanternErrorCode.ContentNotReady => (HttpStatusCode.Conflict, "content-not-ready", "Content not ready", "This Class's books are not available yet."),
             LanternErrorCode.InvalidPage => (HttpStatusCode.BadRequest, "invalid-page", "Invalid page", "The limit must be 1 to 100 and the cursor must be one this API returned."),
             LanternErrorCode.CodeWrong => (HttpStatusCode.BadRequest, "code-wrong", "Wrong code", "That code is not right."),
             LanternErrorCode.CodeTooSoon => (HttpStatusCode.TooManyRequests, "code-too-soon", "Too soon", "Wait a minute before asking for another code."),

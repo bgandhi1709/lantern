@@ -17,6 +17,7 @@ internal sealed class SampleProgress(
     TableServiceClient tables,
     BlobServiceClient blobs,
     IOptions<StorageOptions> storage,
+    IOptions<CatalogOptions> catalog,
     ContentLayout layout,
     IJsonService json,
     IProgressRepository progress,
@@ -78,7 +79,7 @@ internal sealed class SampleProgress(
         {
             var chapter = subject.Chapters[index];
 
-            return (new ChapterRef(familyId, childId, classLevel, chapter.ChapterId), await ConceptsAsync(familyId, childId, classLevel, chapter, cancellationToken));
+            return (new ChapterRef(familyId, childId, classLevel, chapter.ChapterId), await ConceptsAsync(family.Board, chapter, cancellationToken));
         }
 
         var (first, firstConcepts) = await OpenAsync(0);
@@ -109,12 +110,13 @@ internal sealed class SampleProgress(
         return true;
     }
 
-    private async Task<IReadOnlyList<RefinedConcept>> ConceptsAsync(Guid familyId, Guid childId, int classLevel, Chapter chapter, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<RefinedConcept>> ConceptsAsync(BoardType board, Chapter chapter, CancellationToken cancellationToken)
     {
-        var path = layout.ContentFolder(familyId, childId, classLevel) + layout.RefinedFolder(chapter.BookId) + chapter.ChapterId + layout.FileExtension;
+        var path = layout.RefinedFolder(chapter.BookId) + chapter.ChapterId + layout.FileExtension;
+        var master = board == BoardType.Ssc ? catalog.Value.SscContainer : catalog.Value.NcertContainer;
         try
         {
-            var blob = await blobs.GetBlobContainerClient(storage.Value.WorkspaceContainer).GetBlobClient(path).DownloadContentAsync(cancellationToken);
+            var blob = await blobs.GetBlobContainerClient(master).GetBlobClient(path).DownloadContentAsync(cancellationToken);
             var concepts = json.Deserialize<RefinedChapter>(blob.Value.Content.ToString()).Concepts;
             if (concepts.Count >= MinimumConcepts && concepts.TrueForAll(concept => !string.IsNullOrWhiteSpace(concept.Id) && !string.IsNullOrWhiteSpace(concept.Name)))
             {

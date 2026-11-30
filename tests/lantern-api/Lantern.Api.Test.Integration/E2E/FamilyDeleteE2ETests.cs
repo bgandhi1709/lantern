@@ -23,7 +23,8 @@ public sealed class FamilyDeleteE2ETests(RegisteredFamilyFixture fixture) : ICla
     {
         var container = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family");
         var prefix = $"{fixture.Family.FamilyId:D}/";
-        Assert.True(await WaitAsync(() => AnyAsync(container, prefix)), "The worker did not start the Workspace in time.");
+        await container.CreateIfNotExistsAsync();
+        await container.GetBlobClient($"{prefix}{fixture.Family.Children[0].ChildId:D}/media/sample.bin").UploadAsync(BinaryData.FromString("{}"), overwrite: true);
 
         var refused = await fixture.DeleteFamilyAsync(proof: null);
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);

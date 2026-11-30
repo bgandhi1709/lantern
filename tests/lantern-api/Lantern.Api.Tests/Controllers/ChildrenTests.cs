@@ -35,7 +35,7 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
     // ---- add ----
 
     [Fact]
-    public async Task Add_Valid_Returns201_ListsItAfterTheOthers_AndSendsOneCreateWorkspace()
+    public async Task Add_Valid_Returns201_ListsItAfterTheOthers_AndRecordsNoAction()
     {
         using var client = await RegisteredAsync();
         var id = Guid.NewGuid();
@@ -49,7 +49,8 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
         Assert.Equal((id, "Kavya", "Green School", 4), (created!.ChildId, created.Name, created.School, created.ClassLevel));
         var after = await MeAsync(client);
         Assert.Equal(["Aarav", "Diya", "Kavya"], after.Children.Select(c => c.Name));
-        Assert.Single(factory.Sender.Sent.Skip(sentBefore), m => m.Type == ActionType.CreateWorkspace && m.Payload.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(sentBefore, factory.Sender.Sent.Count);
+        Assert.Empty(await Actions.QueryAsync<TableEntity>(r => r.RowKey.CompareTo($"{after.FamilyId:N}") >= 0 && r.RowKey.CompareTo($"{after.FamilyId:N}~") < 0).ToListAsync());
     }
 
     [Fact]
@@ -76,10 +77,9 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
     }
 
     [Fact]
-    public async Task Add_SeventhChild_Returns409AndStartsNoWorkspace()
+    public async Task Add_SeventhChild_Returns409()
     {
         using var client = await RegisteredAsync();
-        var me = await MeAsync(client);
         foreach (var n in Enumerable.Range(0, 4))
         {
             Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(ApiClientExtensions.Children, NewChild(Guid.NewGuid(), $"C{n}"))).StatusCode);
@@ -91,7 +91,6 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("child-limit-reached", await response.ProblemCodeAsync());
         Assert.Equal(6, (await MeAsync(client)).Children.Count);
-        Assert.False(await Blobs.GetBlobClient($"{me.FamilyId:D}/{seventh:D}/1/class.json").ExistsAsync());
     }
 
     [Fact]
@@ -173,7 +172,7 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
     }
 
     [Fact]
-    public async Task Add_AnSscFamilysChild_AboveClassFive_Returns400ClassNotAvailable_AndStartsNoWorkspace()
+    public async Task Add_AnSscFamilysChild_AboveClassFive_Returns400ClassNotAvailable()
     {
         using var client = await RegisteredAsync(BoardType.Ssc);
         var id = Guid.NewGuid();
@@ -185,7 +184,6 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
         Assert.Equal("class-not-available", await six.ProblemCodeAsync());
         Assert.Equal(HttpStatusCode.Created, five.StatusCode);
         Assert.Equal(3, (await MeAsync(client)).Children.Count);
-        Assert.DoesNotContain(factory.Sender.Sent, m => m.Payload.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

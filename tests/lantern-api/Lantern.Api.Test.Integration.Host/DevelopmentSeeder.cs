@@ -20,7 +20,6 @@ namespace Lantern.Api.Test.Integration.Host;
 // Parent is written straight to the tables.
 internal sealed class DevelopmentSeeder(
     IFamilyRepository families,
-    IWorkspaceStore workspaces,
     IRowKeyService keyService,
     ICryptoService crypto,
     TableServiceClient tables,
@@ -97,13 +96,6 @@ internal sealed class DevelopmentSeeder(
                     Status = ChildStatus.Active,
                 }),
         ];
-
-        foreach (var child in children)
-        {
-            await workspaces.CreateAsync(family.FamilyId, child.ChildId, child.ClassLevel, cancellationToken);
-            await workspaces.CopyContentAsync(family.FamilyId, child.ChildId, child.ClassLevel, family.Board, cancellationToken);
-            await workspaces.AddToManifestAsync(family.FamilyId, child.ChildId, child.ClassLevel, family.Board, cancellationToken);
-        }
 
         await families.RegisterAsync(ParentOneUid, family, parent, children, cancellationToken);
 

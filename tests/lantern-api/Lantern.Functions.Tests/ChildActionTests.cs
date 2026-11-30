@@ -23,42 +23,21 @@ public sealed class ChildActionTests(AzuriteFixture azurite) : IDisposable
     private IReadOnlyList<ActionMessage> Removals => [.. host.Sender.Sent.Where(m => m.Type == ActionType.RemoveWorkspace)];
 
     [Fact]
-    public async Task Add_WhenTheWorkspaceFails_KeepsTheChild_AndRedeliveryStartsIt()
-    {
-        using var caller = host.Caller(NewUid());
-        var family = await RegisteredAsync(caller);
-        var id = Guid.NewGuid();
-        var workspaces = new Mock<IWorkspaceStore>();
-        workspaces
-            .Setup(s => s.CreateAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), 9, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new RequestFailedException(500, "blob down"));
-        using var failing = new FunctionsHost(azurite.ConnectionString, configure: services => services.AddSingleton(workspaces.Object));
-
-        await caller.Children.AddAsync(NewChild(id, 9), CancellationToken.None);
-        await Assert.ThrowsAsync<RequestFailedException>(() => failing.Services.DeliverAsync(host.Sender.Sent[^1]));
-        await host.DeliverAsync();
-
-        Assert.Equal(3, (await caller.Families.MeAsync(CancellationToken.None)).Children.Count);
-        Assert.True(await storage.Blobs.GetBlobClient($"{family.FamilyId:D}/{id:D}/9/class.json").ExistsAsync());
-    }
-
-    [Fact]
     public async Task Delete_RemovesEverythingOfTheChild_AndNothingOfItsSibling()
     {
         using var caller = host.Caller(NewUid());
         var family = await RegisteredAsync(caller);
         var (gone, kept) = (family.Children[0], family.Children[1]);
-        await PlainWorkspaceStore.Over(storage.Blobs, createContainer: false).CreateAsync(family.FamilyId, gone.ChildId, 6, CancellationToken.None);
 
         await caller.Children.RemoveAsync(gone.ChildId, CancellationToken.None);
 
         Assert.Single(await storage.PendingRemoveWorkspaceLedgerAsync(family.FamilyId));
-        Assert.True(await storage.Blobs.GetBlobClient($"{family.FamilyId:D}/{gone.ChildId:D}/{gone.ClassLevel}/class.json").ExistsAsync());
+        Assert.True(await storage.Blobs.GetBlobClient(WorkspaceSeed.BlobOf(family.FamilyId, gone.ChildId)).ExistsAsync());
 
         await host.DeliverAsync();
 
         Assert.Empty(await storage.BlobNamesAsync($"{family.FamilyId:D}/{gone.ChildId:D}/"));
-        Assert.True(await storage.Blobs.GetBlobClient($"{family.FamilyId:D}/{kept.ChildId:D}/{kept.ClassLevel}/class.json").ExistsAsync());
+        Assert.True(await storage.Blobs.GetBlobClient(WorkspaceSeed.BlobOf(family.FamilyId, kept.ChildId)).ExistsAsync());
         Assert.Empty(await storage.PendingRemoveWorkspaceLedgerAsync(family.FamilyId));
         Assert.Equal("remove-workspace", StorageProbe.DoneBy(Assert.Single(await storage.RemoveWorkspaceLedgerAsync(family.FamilyId))));
         Assert.Empty(await storage.Families.QueryAsync<TableEntity>(r => r.PartitionKey == storage.Keys.FamilyPartition(family.FamilyId) && r.RowKey == storage.Keys.ChildRowKey(gone.ChildId)).ToListAsync());
@@ -70,13 +49,12 @@ public sealed class ChildActionTests(AzuriteFixture azurite) : IDisposable
         using var caller = host.Caller(NewUid());
         var family = await RegisteredAsync(caller);
         var (gone, kept) = (family.Children[0], family.Children[1]);
-        await PlainWorkspaceStore.Over(storage.Blobs, createContainer: false).CreateAsync(family.FamilyId, gone.ChildId, 6, CancellationToken.None);
         await caller.Children.RemoveAsync(gone.ChildId, CancellationToken.None);
 
         await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => host.Services.DeliverAsync(Removals[0])));
 
         Assert.Empty(await storage.BlobNamesAsync($"{family.FamilyId:D}/{gone.ChildId:D}/"));
-        Assert.True(await storage.Blobs.GetBlobClient($"{family.FamilyId:D}/{kept.ChildId:D}/{kept.ClassLevel}/class.json").ExistsAsync());
+        Assert.True(await storage.Blobs.GetBlobClient(WorkspaceSeed.BlobOf(family.FamilyId, kept.ChildId)).ExistsAsync());
         Assert.Empty(await storage.PendingRemoveWorkspaceLedgerAsync(family.FamilyId));
         Assert.Single((await caller.Families.MeAsync(CancellationToken.None)).Children);
     }
@@ -130,7 +108,7 @@ public sealed class ChildActionTests(AzuriteFixture azurite) : IDisposable
         var family = await RegisteredAsync(caller);
         var child = family.Children[0];
         await caller.Children.RemoveAsync(child.ChildId, CancellationToken.None);
-        await storage.Blobs.DeleteBlobIfExistsAsync($"{family.FamilyId:D}/{child.ChildId:D}/{child.ClassLevel}/class.json");
+        await storage.Blobs.DeleteBlobIfExistsAsync(WorkspaceSeed.BlobOf(family.FamilyId, child.ChildId));
         await storage.Families.DeleteEntityAsync(storage.Keys.FamilyPartition(family.FamilyId), storage.Keys.ChildRowKey(child.ChildId));
 
         await host.DeliverAsync();
@@ -182,7 +160,10 @@ public sealed class ChildActionTests(AzuriteFixture azurite) : IDisposable
     private async Task<Family> RegisteredAsync(FamilyCaller caller)
     {
         var family = await caller.RegisterAsync(BoardType.Cbse, 5, 3);
-        await host.DeliverAsync();
+        foreach (var child in family.Children)
+        {
+            await WorkspaceSeed.PutAsync(storage.Blobs, family.FamilyId, child.ChildId);
+        }
 
         return family;
     }

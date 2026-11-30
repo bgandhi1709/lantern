@@ -20,7 +20,6 @@ public static class ActionDelivery
             action.Type switch
             {
                 ActionType.RemoveWorkspace => provider.GetRequiredService<RemoveWorkspaceFunction>().RunAsync(body, DeliveryContext.AfterCycles(0), cancellationToken),
-                ActionType.CreateWorkspace => provider.GetRequiredService<CreateWorkspaceFunction>().RunAsync(body, DeliveryContext.AfterCycles(0), cancellationToken),
                 ActionType.RemoveFamily => provider.GetRequiredService<RemoveFamilyFunction>().RunAsync(body, DeliveryContext.AfterCycles(0), cancellationToken),
                 _ => throw new ArgumentOutOfRangeException(nameof(action)),
             }

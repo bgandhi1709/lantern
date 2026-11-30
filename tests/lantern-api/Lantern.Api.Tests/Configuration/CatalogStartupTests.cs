@@ -10,8 +10,6 @@ public sealed class CatalogStartupTests(AzuriteFixture azurite) : IDisposable
     private readonly LanternApiFactory factory = new(azurite.ConnectionString);
 
     [Theory]
-    [InlineData("Catalog:NcertContainer")]
-    [InlineData("Catalog:SscContainer")]
     [InlineData("Cosmos:Endpoint")]
     [InlineData("Cosmos:Database")]
     [InlineData("Cosmos:ContentContainer")]

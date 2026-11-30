@@ -276,43 +276,16 @@ public sealed class FamilyTests(AzuriteFixture azurite) : IDisposable
     }
 
     [Fact]
-    public async Task Register_SendsACreateWorkspaceForEachChildAtTheirClass()
+    public async Task Register_RecordsAndSendsNoAction()
     {
         using var client = Client(NewUid());
 
         var response = await client.RegisterAsync(ValidBody());
 
         var family = await response.Content.ReadFromJsonAsync<FamilyModel>();
-        Assert.NotNull(family);
-        foreach (var child in family.Children)
-        {
-            var payload = new CreateWorkspacePayload(family.FamilyId, child.ChildId, child.ClassLevel).ActionId();
-            Assert.Single(factory.Sender.Sent, m => m.Type == ActionType.CreateWorkspace && m.Id == payload);
-        }
-    }
-
-    [Fact]
-    public async Task Register_Twice_StartsNoWorkspacesTheSecondTime()
-    {
-        using var client = Client(NewUid());
-        await client.RegisterAsync(ValidBody());
-
-        var again = await client.RegisterAsync(ValidBody());
-
-        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
-        Assert.Equal(ValidBody().Children.Count, factory.Sender.Sent.Count(m => m.Type == ActionType.CreateWorkspace));
-    }
-
-    [Fact]
-    public async Task Register_WhenTheQueueIsDown_StillRegisters()
-    {
-        factory.Sender.Down = true;
-        using var client = Client(NewUid());
-
-        var registered = await client.RegisterAsync(ValidBody());
-
-        Assert.Equal(HttpStatusCode.Created, registered.StatusCode);
-        Assert.Empty(factory.Sender.Sent);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.DoesNotContain(factory.Sender.Sent, m => m.Id.StartsWith(family!.FamilyId.ToString("N"), StringComparison.Ordinal));
+        Assert.Empty(await Actions.QueryAsync<TableEntity>(row => row.RowKey.CompareTo($"{family!.FamilyId:N}") >= 0 && row.RowKey.CompareTo($"{family.FamilyId:N}~") < 0).ToListAsync());
     }
 
     [Fact]

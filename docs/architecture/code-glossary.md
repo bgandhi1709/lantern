@@ -70,7 +70,7 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 - Calls repositories and stores (or services); never the ledger, never HTTP. The trigger attribute is the only broker
   type, and an architecture test confines it to `*Function` classes.
 - Registered in `FunctionsModule` with `TryAddScoped` so the in-process tests can resolve it.
-- Example: `RemoveWorkspaceFunction`, `CreateWorkspaceFunction`.
+- Example: `RemoveWorkspaceFunction`, `RemoveFamilyFunction`.
 
 **Delivery shape** (`DeliveryProperties`, `DeliveryHeaders`, `DeliveryDeath`, `Lantern.Functions`) **(not suffixed, like `ActionMessage`)**
 - Meaning: the broker headers a delivery carries, only as far as `ActionFunction` reads them: the `x-death` list and each entry's `count`, from which it counts the retry cycles. Internal; deserialized with `IJsonService` from the trigger's `BasicProperties` binding value.
@@ -118,10 +118,8 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 - Meaning: what services and repositories exchange. Plaintext, no storage detail. Implements `IFamilyModel` when it
   belongs to a Family. Examples: `Child`, `Family`, `Parent`, `Registration`.
 - A read-only view that is never a stored row (`Subject`, `Chapter`, `Page<T>`) is a sealed class with get-only properties and does not implement
-  `IFamilyModel`; the manifests that carry it are `FamilyManifest` and `ClassManifest`, both deriving `Manifest` (the schema check), and
-  made of `ClassSubject` (a Subject with its Chapters, as the build writes it) and `FamilyChild` (one Child's entry: Class,
-  profile and Subjects, which Mapster maps from a `ClassManifest`) (ADR-0014). `ContentVersion` is `version.json`, the
-  readiness marker (ADR-0013).
+  `IFamilyModel`; the manifest that carries it is `ClassManifest`, deriving `Manifest` (the schema check), and made of
+  `ClassSubject` (a Subject with its Chapters, as the build writes it).
 
 **Base** (`ServiceBase<T>`, `IServiceBase<T>`, `IRepositoryBase<T>`)
 - Meaning: the generic behaviour every resource gets for free. `*Base` marks a class meant only to
@@ -145,21 +143,20 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 - Meaning: the one place that turns JSON text into a class and back, with one set of options (camelCase, any case on read,
   compact; `SerializeIndented` for files people read). Null or empty text reads as null; bad JSON throws. Registered as a
   singleton in `CoreModule`.
-- JSON is data: read it into the class that has its shape, change that object, and write it back (`FamilyManifest.Add`,
-  `Remove`). Never walk a `JsonNode` to copy values into a class. A document with no class of its own (the Board's catalog,
-  which is copied as the publisher wrote it) is read as a `JsonArray` through the same service.
-- Example: `WorkspaceStore` reads and writes the manifests and `version.json` through it; the publisher, the publishing
-  service and the Functions use it for the message.
+- JSON is data: read it into the class that has its shape, change that object, and write it back. Never walk a `JsonNode`
+  to copy values into a class.
+- Example: `ContentRepository` reads the class document through it; the publisher, the publishing service and the
+  Functions use it for the message.
 
 **Generator** (`I{Noun}Generator` / `{Noun}Generator`, `Service/`) **(tested through the endpoints that use it)**
 - Meaning: the one source of values that must be random, behind an interface, so a test can fix them. No storage, no I/O besides the random source. It is how a service gets a One-time code or a nonce without calling the random API itself.
 - Example: `OneTimeCodeGenerator` makes the 6-digit code and the nonce. Registered as a singleton in `CoreModule`.
 - Not a Calculator (that is pure) and not a Factory (it builds no object graph).
 
-**Layout** (`ContentLayout`, `Lantern.Core/Storage/`) **(tested: pinned; the only code that names Workspace files and folders)**
-- Meaning: every file and folder name of the Workspace and the Board masters (`class.json`, `version.json`, `refined/`,
-  `summaries/`, `manifest/class-N.json` and the rest), every path built from them, the two manifest schema ids, and the class
-  key and id of a class document in Cosmos DB (`cbse-3`, `class:cbse-3`). They are
+**Layout** (`ContentLayout`, `Lantern.Core/Storage/`) **(tested: pinned; the only code that names Workspace and master paths)**
+- Meaning: the Workspace prefixes (`{familyId}/`, `{familyId}/{childId}/`), the Board master names the local stack reads
+  (`refined/`, `manifest/class-N.json`), the Class manifest schema id, and the class key and id of a class document in Cosmos
+  DB (`cbse-3`, `class:cbse-3`). They are
   a contract with the content in the Board containers and with what is already stored, so they are not settings (D36) and they live in one class
   instead of as literals in the store.
 - An instance registered as a singleton in `CoreModule`, injected into `WorkspaceStore` and `ContentRepository`; a model that needs a schema id is
@@ -169,7 +166,7 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 **Ledger** (`IActionLedger`): the record of accepted events. A subscriber records its done marker on the row; a row with a marker expires after `Actions:DoneExpiry`. A row without one is resent when the API starts: after `Actions:ResendAfter` if the broker never confirmed it (`ConfirmedAt` is empty), after `Actions:ResendConfirmedAfter` if it did (D132, D133).
 
 **Action types** (`Actions/`)
-- `ActionType`: the enum of events, each with a kebab-case wire name (`create-workspace`). **(tested: pinned)**
+- `ActionType`: the enum of events, each with a kebab-case wire name (`remove-workspace`). **(tested: pinned)**
 - `{Verb}{Noun}Payload`: the record an event carries. **(tested: one per `ActionType`)**
 - `ActionMessage`: the envelope (id, type, JSON payload, trace parent). Its type is the routing key.
 - `IActionPublisher` / `ActionPublisher`: `RecordAsync` writes the ledger row (the commit point); `SendAsync` publishes it to
@@ -199,10 +196,8 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Manifest** (`{Noun}Manifest`, `Models/`)
 - Meaning: a derived, versioned JSON document that is read back as a model: `ClassManifest` (the Subjects and Chapters of one
-  Board and Class, made by the build and copied into each slice as `content/manifest.json`) and `FamilyManifest` (the index
-  of the Children whose slice is ready, kept in `{familyId}/manifest.json`). Both check their `schema` and refuse one they do
-  not know. A change to a manifest returns a new one, so a retry after a lost race starts again from what is stored (ADR-0014).
-- Never the record of readiness (that is `content/version.json`) and never a list of blobs (that is a Snapshot).
+  Board and Class, made by the build and held in the class document in Cosmos DB). It checks its `schema` and refuses one it
+  does not know.
 
 ## Repository layer: `libs/Lantern.Repository` (storage only)
 
@@ -231,15 +226,7 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
   registered in `RepositoryModule`.
 
 **Store** (`{Noun}Store`) **(tested: the only Blob client holder)**
-- Meaning: the Blob counterpart of a repository. `WorkspaceStore` owns the Workspace paths and marker.
-
-**Snapshot** (`{Noun}Snapshot`, a private record inside the Store that reads a master container)
-- Meaning: the blobs one copy will make, each with its ETag, read from the master before the copy and read again after it.
-  A second read that differs means the master changed mid-copy, so the slice is not marked ready (ADR-0013, D90).
-- Examples: `ContentSnapshot` (one Class's slice), `BookSnapshot` (one Book's files).
-- Never: a "plan". Plan is the Parent's intent to study a Chapter, the first step of Plan, Ask and Check (`GLOSSARY.md`), so
-  no class, method or comment names a copy's file list that. Not a Manifest either: these were called `ContentManifest` and
-  `BookManifest` until ADR-0014 gave that word to the derived documents in Core.
+- Meaning: the Blob counterpart of a repository. `WorkspaceStore` sweeps a Child's or a Family's Workspace prefix.
 
 **Ledger** (`ActionLedger`): the action ledger's table operations. `DoneBy` is a comma-separated list of subscriber names, changed with an ETag check and a retry on 412; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish.
 

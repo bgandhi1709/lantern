@@ -1,5 +1,7 @@
 # A Family is a self-contained space: each Child's Class folder holds its own Content slice
 
+**Replaced by [ADR-0020](0020-three-layers-of-storage.md) (D139, issue #209).** The per-Child copy is gone: every Child reads the one shared class document of its Board and Class in Cosmos DB, and nothing is copied when a Child is registered or added. The rest of this record is history.
+
 Everything a Family needs to run lives inside that Family's own storage. Book content is no exception: when a Child is added, and again at each Class change, Lantern copies the Books for that Child's Board and Class out of the shared `ncert` or `ssc` container into the Child's Class folder. Plan, Ask and Check read the copy and never the shared container. The shared containers stay the content the build uploads (a separate repository, ADR-0017) and the source of the copy, nothing more.
 
 The reasons are not performance. Reads of read-only files cannot race, and a catalog kept in memory (D82) costs no Blob reads once warm. The reasons are:

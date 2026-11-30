@@ -1,9 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Lantern.Core.Configuration;
+namespace Lantern.Api.Test.Integration.Host;
 
-// Set by the deployment from the containers it creates (infra/params), never defaulted here. One per Board.
-public sealed class CatalogOptions
+internal sealed class CatalogOptions
 {
     public const string SectionName = "Catalog";
 

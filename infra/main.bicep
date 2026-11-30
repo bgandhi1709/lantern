@@ -38,7 +38,6 @@ param keyVault {
 @description('The exchange the API publishes actions to, the queue of each subscriber and the parking queue: the names in infra/topology.json, which apply-topology.sh declares on the broker. retryDelaySeconds is how long a failed action waits in its delay queue (the release passes it to apply-topology.sh); retryLimit is how many such waits a Function allows before it parks the action. retryDelaySeconds times retryLimit must stay under actionDoneExpiry.')
 param actions {
   exchange: string
-  createWorkspaceQueue: string
   removeWorkspaceQueue: string
   removeFamilyQueue: string
   parkingQueue: string
@@ -223,8 +222,6 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     }]
   }
 
-  // Private containers for each Board's refined corpus (each Board's ready-to-read Books). The API reads them with the
-  // resource-group Blob role from bootstrap.sh, which covers every container (D82); their names reach it as Catalog__*.
   resource blobService 'blobServices' = {
     name: 'default'
 
@@ -387,8 +384,6 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'Firebase__ProjectId', value: firebaseProjectId }
             { name: 'Storage__TableEndpoint', value: storage.properties.primaryEndpoints.table }
             { name: 'Storage__BlobEndpoint', value: storage.properties.primaryEndpoints.blob }
-            { name: 'Catalog__NcertContainer', value: containers.ncert }
-            { name: 'Catalog__SscContainer', value: containers.ssc }
             { name: 'Cosmos__Endpoint', value: cosmosAccount.properties.documentEndpoint }
             { name: 'Cosmos__Database', value: cosmos.database }
             { name: 'Cosmos__ContentContainer', value: cosmos.contentContainer }
@@ -448,16 +443,12 @@ resource functionsApp 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'Storage__TableEndpoint', value: storage.properties.primaryEndpoints.table }
             { name: 'Storage__BlobEndpoint', value: storage.properties.primaryEndpoints.blob }
-            // Each Child's Content slice is copied out of its Board's container (ADR-0013).
-            { name: 'Catalog__NcertContainer', value: containers.ncert }
-            { name: 'Catalog__SscContainer', value: containers.ssc }
             // The Functions host keeps its own state in the storage account.
             { name: 'AzureWebJobsStorage__accountName', value: storage.name }
             { name: 'AzureWebJobsStorage__credential', value: 'managedidentity' }
             { name: 'AzureWebJobsStorage__clientId', value: identity.properties.clientId }
             { name: 'Broker__Url', secretRef: amqpUrlSecret.name }
             { name: 'Actions__Exchange', value: actions.exchange }
-            { name: 'Actions__CreateWorkspaceQueue', value: actions.createWorkspaceQueue }
             { name: 'Actions__RemoveWorkspaceQueue', value: actions.removeWorkspaceQueue }
             { name: 'Actions__RemoveFamilyQueue', value: actions.removeFamilyQueue }
             { name: 'Actions__ParkingQueue', value: actions.parkingQueue }
@@ -475,7 +466,7 @@ resource functionsApp 'Microsoft.App/containerApps@2025-01-01' = {
       scale: {
         minReplicas: functionsSize.minReplicas
         maxReplicas: functionsSize.maxReplicas
-        rules: [for queue in [actions.createWorkspaceQueue, actions.removeWorkspaceQueue, actions.removeFamilyQueue]: {
+        rules: [for queue in [actions.removeWorkspaceQueue, actions.removeFamilyQueue]: {
           name: queue
           custom: {
             type: 'rabbitmq'

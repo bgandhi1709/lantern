@@ -51,7 +51,7 @@ The deploying account needs Contributor only. It creates the storage account `la
 Apps environment with two apps (each 0 to 1 replica, the identity attached): the API `ca-lantern-uat`, and `ca-lantern-uat-functions`, which runs `Lantern.Functions` with no ingress and is woken by one KEDA `rabbitmq` rule per subscriber queue when a message arrives ([ADR-0018](../docs/adr/0018-actions-are-published-and-subscribed-on-cloudamqp.md)). All names come from
 `environmentName`. The template reads the identity and the Key Vault by name and wires the app's
 settings: `Firebase__ProjectId` (a param, not a secret), `Storage__TableEndpoint` and `Storage__BlobEndpoint` (read from the
-storage account), `Broker__Url` (the `amqp-url` Key Vault secret ref), `Actions__Exchange` (read by both apps) and `Actions__CreateWorkspaceQueue`, `Actions__RemoveWorkspaceQueue` and `Actions__RemoveFamilyQueue` (the Functions app's triggers), `Security__Key` (a Key Vault secret reference), and `AZURE_CLIENT_ID` (the identity's client id, needed since
+storage account), `Broker__Url` (the `amqp-url` Key Vault secret ref), `Actions__Exchange` (read by both apps) and `Actions__RemoveWorkspaceQueue` and `Actions__RemoveFamilyQueue` (the Functions app's triggers), `Security__Key` (a Key Vault secret reference), and `AZURE_CLIENT_ID` (the identity's client id, needed since
 `DefaultAzureCredential` can't otherwise tell which user-assigned identity to use). Every name and tuning value (tables, the Workspace container, the Key Vault secret name, the exchange and queue names, each app's size and scale, the children rate limit, the action resend delays and the expiry of finished actions) is written once in `params/lantern.<env>.bicepparam`; the template passes each to the apps as an env var and `bootstrap.sh` reads the Key Vault secret name from the same file, so nothing environment-specific is hard-coded in the apps (D36). Add tables, never
 rename one.
 
@@ -124,7 +124,7 @@ A message reaches `parking` in two ways: the Function parks it after the limit, 
 
 **The parking alarm** is a CloudAMQP queue alarm, not Azure Monitor, which cannot read a CloudAMQP queue depth. Create it once in the CloudAMQP console: Alarms, new alarm, type Queue, queue regex `^parking$`, message type Ready, value threshold 0 (greater than), time threshold 30 seconds, and the founder's email as recipient. It sees both ways into `parking`. Check it by publishing any message to the `lantern.parking` exchange from the management API and waiting for the email. UAT's `parking` already holds the messages parked by the `ssc1-english` defect (D134): purge it first (management API `DELETE /api/queues/%2F/parking/contents`, after reading what is in it), or the alarm fires the moment it is created. A script is not written because the Console API's alarm endpoints are unverified (D135).
 
-**After the first release with this change,** publish one body no Function can decode to `lantern.actions` with the key `create-workspace` and watch `scripts/watch-uat.sh queues`: `create-workspace-delay` should fill and empty every 5 minutes with `x-death` counting up, and for a short test, lower `retryLimit` for the run. The Docker E2E proves the counting on LavinMQ, the engine UAT runs on; this checks the same on CloudAMQP once.
+**After the first release with this change,** publish one body no Function can decode to `lantern.actions` with the key `remove-family` and watch `scripts/watch-uat.sh queues`: `remove-family-delay` should fill and empty every 5 minutes with `x-death` counting up, and for a short test, lower `retryLimit` for the run. The Docker E2E proves the counting on LavinMQ, the engine UAT runs on; this checks the same on CloudAMQP once.
 
 A new subscriber adds its queue, its `-delay` queue and their bindings to the file and its name to `actions` in the bicepparam (`new event` in `docs/architecture/recipes.md`).
 
@@ -138,9 +138,11 @@ az servicebus namespace delete -g rg-lantern-dev -n sb-lantern-uat
 
 The `Azure Service Bus Data Owner` role of `id-lantern-uat` on the resource group is no longer used; remove it with `az role assignment delete --assignee <identity principal id> --role "Azure Service Bus Data Owner" --scope <resource group id>`.
 
-## Catalogs
+## Board containers
 
-The API reads `ncert` and `ssc` with the resource-group Blob role from `bootstrap.sh` (D82); their names reach it as `Catalog__NcertContainer` and `Catalog__SscContainer` from `containers` in the bicepparam, and it will not start without them. `Lantern.Functions` reads the same two containers, with the same role and the same two settings, to copy each Child's Content slice out of its Board's container when the Child is registered or added (D88, ADR-0013), and it will not start without them either. Run the yearly upload in a maintenance window: a copy that sees the container change while it runs is not marked ready and retries. A catalog is kept in memory for the life of the process, so after the yearly upload restart the API (`az containerapp revision restart`, or any new release).
+`ncert` and `ssc` hold each Board's built content and media. No app reads them: the API reads the shared class documents in Cosmos DB (ADR-0020), and the per-Child copy that `Lantern.Functions` once made from them is gone (D139). They stay for the media that remains in Blob.
+
+**Once, after the release of #209:** delete the `create-workspace` and `create-workspace-delay` queues from CloudAMQP (`apply-topology.sh` only adds, so it never removes them), and empty the `family` container of what the copy left (D137: no pilot Family exists).
 
 ## Not here yet
 
