@@ -39,7 +39,6 @@ internal sealed class DevelopmentSeeder(
 
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
-        // First: a Family registered while the stack is up copies from these, and the dev Children below get their slices.
         // deploy/local/load-uat-masters.sh puts the real masters in Azurite and turns this off, so they are not overwritten.
         if (configuration.GetValue("Local:SeedBoardMasters", true))
         {

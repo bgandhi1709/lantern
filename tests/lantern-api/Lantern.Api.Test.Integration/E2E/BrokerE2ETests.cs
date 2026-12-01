@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
-using Azure.Storage.Blobs;
 using Lantern.Api.Models;
 
 namespace Lantern.Api.Test.Integration.E2E;
@@ -12,10 +11,6 @@ public sealed class BrokerE2ETests(RegisteredFamilyFixture fixture) : IClassFixt
 {
     private const string Exchange = "lantern.actions";
     private const int RetryLimit = 2;
-    private const string AzuriteBlobs =
-        "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
-        + "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
-        + "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;";
 
     [Fact]
     public async Task AKeyWithNoBinding_LandsInTheParkingQueue()
@@ -67,9 +62,7 @@ public sealed class BrokerE2ETests(RegisteredFamilyFixture fixture) : IClassFixt
                 new ChildAddModel { ChildId = id, Name = "locked-fan", ClassLevel = 6, BirthYear = "locked-year", School = "locked-school" }
             );
             Assert.Equal(HttpStatusCode.Created, added.StatusCode);
-            var marker = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family").GetBlobClient($"{fixture.Family.FamilyId:D}/{id:D}/media/sample.bin");
-            await new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family").CreateIfNotExistsAsync();
-            await marker.UploadAsync(BinaryData.FromString("{}"), overwrite: true);
+            var marker = await LocalWorkspace.PlantAsync(fixture.Family.FamilyId, id);
             var deleted = await fixture.DeleteChildWithCodeAsync(id);
             Assert.Equal(HttpStatusCode.Accepted, deleted.StatusCode);
 

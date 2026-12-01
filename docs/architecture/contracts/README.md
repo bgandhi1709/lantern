@@ -44,7 +44,7 @@ The other fields in the real catalogs (for example `board`, `subject`, `title`, 
 
 Schema id `class-manifest-v1`, camelCase, in the shape recorded in ADR-0014. The example
 [`class-manifest.cbse-7.json`](class-manifest.cbse-7.json) is parsed by the API's own tests, and the content build keeps
-a copy of it: change the format in both places. The file's `class` must equal N, or the Class is refused.
+a copy of it: change the format in both places. The file's `class` must equal N.
 
 ## What the migration writes to Cosmos DB
 
