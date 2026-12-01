@@ -205,7 +205,6 @@ export const en = {
     sheetTitle: 'Who is learning?',
     close: 'Close',
     classLabel: (classLevel: number) => `Class ${classLevel}`,
-    gettingReady: (classLevel: number) => `Class ${classLevel} · getting ready`,
     addChild: 'Add a child',
     addChildNote: (max: number) => `A Family can have up to ${max} Children.`,
     banner: {

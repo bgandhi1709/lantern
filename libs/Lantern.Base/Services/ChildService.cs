@@ -48,7 +48,6 @@ internal sealed class ChildService(
             throw new LanternException(LanternErrorCode.ClassNotAvailable);
         }
 
-        // Checked here too so a full Family records no action; the repository holds the limit under a race.
         if (family.Count(stored => stored.Status == ChildStatus.Active) >= Child.MaxPerFamily)
         {
             throw new LanternException(LanternErrorCode.ChildLimitReached);
@@ -57,11 +56,7 @@ internal sealed class ChildService(
         child.FamilyId = familyId;
         child.CreatedAt = clock.GetUtcNow();
 
-        // Recorded before the row, so a crash after it still gets the Child its Workspace (D33).
-        var workspace = new CreateWorkspacePayload(familyId, child.ChildId, child.ClassLevel);
-        var message = await actions.RecordAsync(ActionType.CreateWorkspace, workspace.ActionId(), workspace, cancellationToken);
         await Repository.AddAsync(child, cancellationToken);
-        await actions.SendAsync(message, cancellationToken);
 
         BaseLog.ChildAdded(logger, familyId, child.ChildId);
 

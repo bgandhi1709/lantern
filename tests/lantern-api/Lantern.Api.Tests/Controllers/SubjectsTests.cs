@@ -63,6 +63,24 @@ public sealed class SubjectsTests(AzuriteFixture azurite, CosmosFixture cosmos) 
     }
 
     [Fact]
+    public async Task Get_AChildAddedLater_HasTheirSubjectsOnTheFirstRequest()
+    {
+        await LoadClassThreeAsync();
+        using var client = Client(NewUid());
+        await RegisterAsync(client, BoardType.Cbse, 3);
+        var childId = Guid.NewGuid();
+        var added = await client.PostAsJsonAsync(
+            ApiClientExtensions.Children,
+            new ChildAddModel { ChildId = childId, Name = Locked("Kavya"), ClassLevel = 3, BirthYear = Locked("2018"), School = Locked("Sunrise School") }
+        );
+
+        var response = await client.GetAsync(SubjectsOf(childId));
+
+        Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Get_AnSscChild_ReturnsTheSubjectsOfTheirBoardsClass_InTheOrderTheClassHolds()
     {
         await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 3, SscClassThree);

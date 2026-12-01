@@ -13,14 +13,14 @@ public sealed class SubjectsE2ETests
     private static readonly Uri Register = new("/v1/register", UriKind.Relative);
 
     [Fact]
-    public async Task ACbseFamily_GetsEachChildsSubjects_OnceTheBackgroundWorkIsDone()
+    public async Task ACbseFamily_GetsEachChildsSubjects_OnTheFirstRequest()
     {
         using var client = await NewParentAsync();
         var family = await RegisterAsync(client, BoardType.Cbse, 3, 6);
 
         foreach (var child in family.Children)
         {
-            var page = await WaitForSubjectsAsync(client, child.ChildId);
+            var page = await FirstRequestAsync(client, child.ChildId);
 
             AssertJson(
                 """
@@ -39,7 +39,7 @@ public sealed class SubjectsE2ETests
     {
         using var client = await NewParentAsync();
         var child = (await RegisterAsync(client, BoardType.Ssc, 2)).Children.Single();
-        await WaitForSubjectsAsync(client, child.ChildId);
+        await FirstRequestAsync(client, child.ChildId);
 
         var first = (await client.GetFromJsonAsync<JsonNode>(SubjectsOf(child.ChildId, "?limit=1")))!;
         var cursor = first["nextCursor"]!.GetValue<string>();
@@ -58,29 +58,18 @@ public sealed class SubjectsE2ETests
         using var anonymous = new HttpClient { BaseAddress = new Uri(RequireEnv("E2E_BASE_URL")) };
         var child = (await RegisterAsync(owner, BoardType.Cbse, 3)).Children.Single();
         await RegisterAsync(stranger, BoardType.Cbse, 3);
-        await WaitForSubjectsAsync(owner, child.ChildId);
+        await FirstRequestAsync(owner, child.ChildId);
 
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync(SubjectsOf(child.ChildId))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(SubjectsOf(child.ChildId))).StatusCode);
     }
 
-    private static async Task<string> WaitForSubjectsAsync(HttpClient client, Guid childId)
+    private static async Task<string> FirstRequestAsync(HttpClient client, Guid childId)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(90);
-        while (DateTime.UtcNow < deadline)
-        {
-            var response = await client.GetAsync(SubjectsOf(childId));
-            if (response.StatusCode == HttpStatusCode.OK)
-            {
-                return await response.Content.ReadAsStringAsync();
-            }
+        var response = await client.GetAsync(SubjectsOf(childId));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-            Assert.Equal("content-not-ready", (await response.Content.ReadFromJsonAsync<JsonNode>())!["code"]!.GetValue<string>());
-            await Task.Delay(500);
-        }
-
-        throw new TimeoutException("The Functions app did not make the Child's Subjects available in time.");
+        return await response.Content.ReadAsStringAsync();
     }
 
     private static Uri SubjectsOf(Guid childId, string query = "") => new($"/v1/children/{childId}/subjects{query}", UriKind.Relative);

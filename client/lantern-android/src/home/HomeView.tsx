@@ -9,7 +9,7 @@ import { HomeHeader } from './HomeHeader';
 import { HomeTabs } from './HomeTabs';
 import { SubjectList } from './SubjectList';
 import { UnlockNotice } from './UnlockNotice';
-import type { HomeChild, SubjectsState, SwitcherChild } from './useHome';
+import type { HomeChild, SubjectsState } from './useHome';
 import { WelcomeBanner } from './WelcomeBanner';
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
   parentFirstName: string;
   locked: boolean;
   activeChild: HomeChild | null;
-  switcherChildren: SwitcherChild[];
+  switcherChildren: HomeChild[];
   subjects: SubjectsState;
   bannerVisible: boolean;
   sheetOpen: boolean;

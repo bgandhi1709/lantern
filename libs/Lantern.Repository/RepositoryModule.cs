@@ -2,14 +2,12 @@ using Azure.Data.Tables;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using Lantern.Core.Configuration;
-using Lantern.Core.Constants;
 using Lantern.Core.Repository;
 using Lantern.Core.Service;
 using Lantern.Core.Storage;
 using Lantern.Repository.Entities;
 using Lantern.Repository.UnitOfWork;
 using Mapster;
-using MapsterMapper;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,25 +85,10 @@ public static class RepositoryModule
             );
         });
         services.AddSingleton<IRegister, RepositoryProfile>();
-        services.TryAddSingleton<IWorkspaceStore>(serviceProvider =>
-        {
-            var blobs = serviceProvider.GetRequiredService<BlobServiceClient>();
-            var catalogs = serviceProvider.GetRequiredService<IOptions<CatalogOptions>>().Value;
-
-            return new WorkspaceStore(
-                blobs.GetBlobContainerClient(Storage(serviceProvider).WorkspaceContainer),
-                new Dictionary<BoardType, BlobContainerClient>
-                {
-                    [BoardType.Cbse] = blobs.GetBlobContainerClient(catalogs.NcertContainer),
-                    [BoardType.Ssc] = blobs.GetBlobContainerClient(catalogs.SscContainer),
-                },
-                serviceProvider.GetRequiredService<TimeProvider>(),
-                serviceProvider.GetRequiredService<IJsonService>(),
-                serviceProvider.GetRequiredService<IMapper>(),
-                serviceProvider.GetRequiredService<ContentLayout>(),
-                createContainer: !string.IsNullOrWhiteSpace(Storage(serviceProvider).ConnectionString)
-            );
-        });
+        services.TryAddSingleton<IWorkspaceStore>(serviceProvider => new WorkspaceStore(
+            serviceProvider.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(Storage(serviceProvider).WorkspaceContainer),
+            serviceProvider.GetRequiredService<ContentLayout>()
+        ));
 
         return services;
     }

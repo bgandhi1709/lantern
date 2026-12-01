@@ -12,18 +12,11 @@ public sealed class FamilyDeleteE2ETests(RegisteredFamilyFixture fixture) : ICla
     private static readonly Uri Register = new("/v1/register", UriKind.Relative);
     private static readonly Uri Me = new("/v1/me", UriKind.Relative);
 
-    // Azurite's published development account; not a secret.
-    private const string AzuriteBlobs =
-        "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
-        + "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
-        + "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;";
-
     [Fact]
     public async Task DeleteTheFamily_LocksTheCallerOut_AndTheWorkerErasesItsWorkspaces()
     {
-        var container = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family");
         var prefix = $"{fixture.Family.FamilyId:D}/";
-        Assert.True(await WaitAsync(() => AnyAsync(container, prefix)), "The worker did not start the Workspace in time.");
+        await LocalWorkspace.PlantAsync(fixture.Family.FamilyId, fixture.Family.Children[0].ChildId);
 
         var refused = await fixture.DeleteFamilyAsync(proof: null);
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
@@ -34,7 +27,7 @@ public sealed class FamilyDeleteE2ETests(RegisteredFamilyFixture fixture) : ICla
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await fixture.Client.GetAsync(Me)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await fixture.Client.PostAsJsonAsync(Register, RegisteredFamilyFixture.ValidBody())).StatusCode);
-        Assert.True(await WaitAsync(async () => !await AnyAsync(container, prefix)), "The worker did not erase the Family in time.");
+        Assert.True(await WaitAsync(async () => !await AnyAsync(LocalWorkspace.Container, prefix)), "The worker did not erase the Family in time.");
     }
 
     private static async Task<bool> AnyAsync(BlobContainerClient container, string prefix) =>

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Azure.Storage.Blobs;
 using Lantern.Api.Models;
 
 namespace Lantern.Api.Test.Integration.E2E;
@@ -13,12 +12,6 @@ public sealed class ChildManagementE2ETests(RegisteredFamilyFixture fixture) : I
     private static readonly Uri Children = new("/v1/family/children", UriKind.Relative);
     private static readonly Uri Me = new("/v1/me", UriKind.Relative);
 
-    // Azurite's published development account; not a secret.
-    private const string AzuriteBlobs =
-        "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
-        + "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
-        + "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;";
-
     [Fact]
     public async Task AddEditAndDeleteAChild_EndToEnd()
     {
@@ -29,9 +22,8 @@ public sealed class ChildManagementE2ETests(RegisteredFamilyFixture fixture) : I
             new ChildAddModel { ChildId = id, Name = "locked-kavya", ClassLevel = 6, BirthYear = "locked-year", School = "locked-school" }
         );
         Assert.Equal(HttpStatusCode.Created, added.StatusCode);
-        var container = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family");
-        var marker = container.GetBlobClient($"{fixture.Family.FamilyId:D}/{id:D}/6/class.json");
-        Assert.True(await WaitAsync(async () => await marker.ExistsAsync()), "The worker did not start the Workspace in time.");
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.GetAsync(new Uri($"/v1/children/{id}/subjects", UriKind.Relative))).StatusCode);
+        var marker = await LocalWorkspace.PlantAsync(fixture.Family.FamilyId, id);
 
         var edited = await fixture.Client.PutAsJsonAsync(
             new Uri($"/v1/family/children/{id}", UriKind.Relative),

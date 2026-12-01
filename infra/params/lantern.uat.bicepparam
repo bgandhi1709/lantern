@@ -32,7 +32,6 @@ param keyVault = {
 
 param actions = {
   exchange: 'lantern.actions'
-  createWorkspaceQueue: 'create-workspace'
   removeWorkspaceQueue: 'remove-workspace'
   removeFamilyQueue: 'remove-family'
   parkingQueue: 'parking'

@@ -104,7 +104,7 @@ export function useChapters(initialChildId: string, initialSubjectId: string) {
     childId,
     board,
     activeChild: children.find((child) => child.id === childId) ?? null,
-    children: children.map((child) => ({ ...child, stillBeingMade: false })),
+    children,
     subjects,
     subjectId,
     query,

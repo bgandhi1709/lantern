@@ -92,21 +92,13 @@ _Avoid_: Teacher notes, preface, instructions
 How a Board's Books are built: what a Chapter is (an English Balbharati Unit, an NCERT chapter), how lessons nest, where Book guidance sits. Agents pick their prompt by Board using it. Internal term.
 _Avoid_: Schema, template
 
-**Content slice**:
-The copy of a Board's Books for one Child's Class, kept inside that Class's folder of the Child's Workspace. Plan, Ask and Check read it and never the shared Board container, so a Family needs nothing outside its own storage. It is made in the background when the Child is registered or changes Class, is ready once its `version.json` exists, and stays pinned to the version it was copied from until a refresh. What the runtime reads is copied: the JSON, and each Chapter's Plan with the videos and posters of its Concepts.
-_Avoid_: Cache, snapshot, local copy
-
 **Board profile**:
 A Board's own `board.json` in its master container: how its Books are built and shown, such as the order and icon of its Subjects and where its Chapter titles come from. Read by the build when it makes the Class manifests, never by the API.
 _Avoid_: Board config, Board rules file
 
 **Class manifest**:
-The ready-made list of one Board's Subjects and Chapters for one Class, made once when the content is built and copied into each Child's Content slice. Every Board has the same shape, so the app never needs to know which Board it is showing.
+The ready-made list of one Board's Subjects and Chapters for one Class, made once when the content is built and held in that Class's class document in Cosmos DB, which every Child of that Board and Class reads. Every Board has the same shape, so the app never needs to know which Board it is showing.
 _Avoid_: Class index, Subject list
-
-**Family manifest**:
-One file in the Family's own storage listing each Child whose Content slice is ready, with the Child's Class and Subjects. It is derived from the slices and never the record of readiness, so it can always be rebuilt. The API reads it to show Home without opening each slice; only the background work writes it, when a Child is added or removed.
-_Avoid_: Cache, Family index, Child list
 
 **Chapter**:
 A numbered unit of a Book, and the unit a Concept belongs to. The app lists a Subject's Chapters numbered 1 to N across all its Books, in book order, not by each Book's own printed numbers.
@@ -137,7 +129,7 @@ The lasting record of a Child's Scrubbed Questions, Plan progress, Checks, Tests
 _Avoid_: Log, activity, profile
 
 **Workspace**:
-A Child's own area in Lantern: one folder per Class, each holding that Class's share of the Child's History and files, and its Content slice. Created in the background shortly after the Child is registered or added; moving the Child to a new Class adds a folder. Removing a Child removes its whole Workspace. Every Parent and agent in the Family sees the same Workspaces.
+A Child's own area in Lantern's file storage, the path `family/{familyId}/{childId}/`, reserved for files that belong to that Child alone. Nothing writes to it today: Book content is shared per Board and Class, not copied in. Removing a Child removes its whole Workspace, and removing a Family removes every Workspace of the Family. Every Parent and agent in the Family sees the same Workspaces.
 _Avoid_: Class space (its old name), year folder, term, session
 
 **Answer**:

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Azure.Storage.Blobs;
-using Lantern.Core.Configuration;
 
 namespace Lantern.Api.Test.Integration.Host;
 

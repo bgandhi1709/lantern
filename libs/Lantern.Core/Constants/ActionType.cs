@@ -8,9 +8,6 @@ public enum ActionType
     [JsonStringEnumMemberName("remove-workspace")]
     RemoveWorkspace,
 
-    [JsonStringEnumMemberName("create-workspace")]
-    CreateWorkspace,
-
     [JsonStringEnumMemberName("remove-family")]
     RemoveFamily,
 }

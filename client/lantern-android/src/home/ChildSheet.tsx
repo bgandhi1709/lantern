@@ -3,11 +3,11 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { useStrings } from '../shared/i18n';
 import { AddChildRow } from './AddChildRow';
 import { ChildRow } from './ChildRow';
-import type { SwitcherChild } from './useHome';
+import type { HomeChild } from './useHome';
 
 type Props = {
   visible: boolean;
-  switcherChildren: SwitcherChild[];
+  switcherChildren: HomeChild[];
   activeId: string;
   onPick: (childId: string) => void;
   onClose: () => void;
