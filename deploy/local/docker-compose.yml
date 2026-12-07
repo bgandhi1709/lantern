@@ -52,7 +52,6 @@ services:
     environment:
       AzureWebJobsStorage: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;QueueEndpoint=http://azurite:10001/devstoreaccount1;TableEndpoint=http://azurite:10002/devstoreaccount1;"
       Actions__Exchange: lantern.actions
-      Actions__CreateWorkspaceQueue: create-workspace
       Actions__RemoveWorkspaceQueue: remove-workspace
       Actions__RemoveFamilyQueue: remove-family
       Actions__ParkingQueue: parking
@@ -62,8 +61,6 @@ services:
       Storage__ActionsTable: actions
       Storage__ProgressTable: progress
       Storage__WorkspaceContainer: family
-      Catalog__NcertContainer: ncert
-      Catalog__SscContainer: ssc
       Broker__Url: "amqp://guest:guest@lavinmq:5672"
       Storage__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;TableEndpoint=http://azurite:10002/devstoreaccount1;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
 

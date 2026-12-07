@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Azure.Storage.Blobs;
 using Lantern.Api.Models;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -15,12 +14,6 @@ public sealed class LocalStackE2ETests
 {
     private const string ProjectId = "lantern-ai-bg1709";
     private static readonly Uri MeUri = new("/v1/me", UriKind.Relative);
-
-    // Azurite's published development account; not a secret.
-    private const string AzuriteBlobs =
-        "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
-        + "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
-        + "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;";
 
     [Fact]
     public async Task SeededFamily_HasTenChildrenInTenClasses()
@@ -43,15 +36,15 @@ public sealed class LocalStackE2ETests
     }
 
     [Fact]
-    public async Task SeededFamily_HasAWorkspaceForEveryChild()
+    public async Task SeededFamily_EveryChildHasSubjectsOnTheFirstRequest()
     {
         var family = await MeAsync("dev-parent-1");
-        var container = new BlobServiceClient(AzuriteBlobs).GetBlobContainerClient("family");
+        var client = await ClientAsync("dev-parent-1");
 
         foreach (var child in family.Children)
         {
-            var marker = container.GetBlobClient($"{family.FamilyId:D}/{child.ChildId:D}/{child.ClassLevel}/class.json");
-            Assert.True(await marker.ExistsAsync(), $"Class {child.ClassLevel} has no space");
+            var response = await client.GetAsync(new Uri($"/v1/children/{child.ChildId}/subjects", UriKind.Relative));
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"Class {child.ClassLevel} has no Subjects: {response.StatusCode}");
         }
     }
 

@@ -21,19 +21,6 @@ public sealed class FamilyActionTests(AzuriteFixture azurite) : IDisposable
     private IReadOnlyList<ActionMessage> Erasures => [.. host.Sender.Sent.Where(m => m.Type == ActionType.RemoveFamily)];
 
     [Fact]
-    public async Task Register_StartsAWorkspaceForEachChildAtTheirClass()
-    {
-        using var caller = host.Caller(NewUid());
-
-        var family = await RegisteredAsync(caller);
-
-        foreach (var child in family.Children)
-        {
-            Assert.True(await storage.Blobs.GetBlobClient($"{family.FamilyId:D}/{child.ChildId:D}/{child.ClassLevel}/class.json").ExistsAsync());
-        }
-    }
-
-    [Fact]
     public async Task Erase_LocksTheCallerOutAtOnce_AndTheFunctionErasesEverythingOfItAndNothingElse()
     {
         using var caller = host.Caller(NewUid());
@@ -150,7 +137,10 @@ public sealed class FamilyActionTests(AzuriteFixture azurite) : IDisposable
     private async Task<Family> RegisteredAsync(FamilyCaller caller)
     {
         var family = await caller.RegisterAsync(BoardType.Cbse, 5, 3);
-        await host.DeliverAsync();
+        foreach (var child in family.Children)
+        {
+            await WorkspaceSeed.PutAsync(storage.Blobs, family.FamilyId, child.ChildId);
+        }
 
         return family;
     }

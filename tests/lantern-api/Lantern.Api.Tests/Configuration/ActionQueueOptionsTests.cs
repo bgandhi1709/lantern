@@ -6,14 +6,12 @@ namespace Lantern.Api.Tests.Configuration;
 public sealed class ActionQueueOptionsTests
 {
     [Theory]
-    [InlineData("create-workspace", "remove-workspace", "remove-family", "parking", 143, true)]
-    [InlineData("", "remove-workspace", "remove-family", "parking", 143, false)]
-    [InlineData("create-workspace", "", "remove-family", "parking", 143, false)]
-    [InlineData("create-workspace", "remove-workspace", "", "parking", 143, false)]
-    [InlineData("create-workspace", "remove-workspace", "remove-family", "", 143, false)]
-    [InlineData("create-workspace", "remove-workspace", "remove-family", "parking", 0, false)]
+    [InlineData("remove-workspace", "remove-family", "parking", 143, true)]
+    [InlineData("", "remove-family", "parking", 143, false)]
+    [InlineData("remove-workspace", "", "parking", 143, false)]
+    [InlineData("remove-workspace", "remove-family", "", 143, false)]
+    [InlineData("remove-workspace", "remove-family", "parking", 0, false)]
     public void Validate_NeedsAQueueNameForEverySubscriberTheParkingQueueAndARetryLimit(
-        string create,
         string removeWorkspace,
         string removeFamily,
         string parking,
@@ -23,7 +21,6 @@ public sealed class ActionQueueOptionsTests
     {
         var options = new ActionQueueOptions
         {
-            CreateWorkspaceQueue = create,
             RemoveWorkspaceQueue = removeWorkspace,
             RemoveFamilyQueue = removeFamily,
             ParkingQueue = parking,

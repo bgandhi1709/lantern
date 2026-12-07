@@ -14,7 +14,7 @@ class rather than inventing a shape.
 6. A new setting? **[Setting](#setting)**.
 7. A new external system? **[External dependency](#external-dependency)**.
 
-A change can need several: moving a Child to a new Class is recipe 1, with recipe 3 for its Workspace folder.
+A change can need several: deleting a Child is recipe 1 for the status change, with recipe 3 for the sweep of its Workspace.
 
 ## Reuse or create
 
@@ -81,12 +81,12 @@ Work that runs after the request. The API publishes it once to the `lantern.acti
 2. **Payload.** `Lantern.Core/Actions/{Verb}{Noun}Payload.cs`, a record carrying ids only (Family id from the token).
 3. **Record and send.** In the service: `actions.RecordAsync(type, id, payload)` **before** the service's own writes,
    then the writes, then `actions.SendAsync(message)`. The action id makes a repeat the same row. Reference:
-   `ChildService.RemoveAsync`, `ChildService.AddOrGetAsync`.
+   `ChildService.RemoveAsync`, `FamilyService.EraseAsync`.
 4. **Function.** `Lantern.Functions/{Verb}{Noun}Function.cs : ActionFunction<{Verb}{Noun}Payload>`: a `[Function]` method with `[RabbitMQOutput(QueueName = "%Actions:ParkingQueue%", ConnectionStringSetting = "Broker:Url")]`, a
    `[RabbitMQTrigger("%Actions:{Verb}{Noun}Queue%", ConnectionStringSetting = "Broker:Url")] string myQueueItem`, a `FunctionContext context` and a return type of `Task<string[]>` that returns
    `ExecuteAsync(myQueueItem, context, cancellationToken)`, and the business logic in `HandleAsync(payload)`. Every step is safe to
    repeat; check the state the API left (a status read) before acting, because the ledger row is written before the API's
-   own rows. Register it in `FunctionsModule`. Reference: `CreateWorkspaceFunction`.
+   own rows. Register it in `FunctionsModule`. Reference: `RemoveWorkspaceFunction`.
 5. **Log.** A `[LoggerMessage]` in `FunctionLog` with a new event id.
 6. **Subscribe.** Add the queue, its `-delay` queue and their bindings (key = wire name) to `infra/topology.json`; a property on `ActionQueueOptions` and the setting to `actions` in
    `infra/params/lantern.uat.bicepparam` and `main.bicep` (the Functions app's env and its KEDA rule); the env var to the

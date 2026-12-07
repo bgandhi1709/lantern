@@ -23,14 +23,6 @@ internal static class TestServices
         return manifest.EnsureChaptersMatchCounts();
     }
 
-    public static FamilyManifest FamilyManifest(string text)
-    {
-        var manifest = Json.Deserialize<FamilyManifest>(text);
-        manifest.EnsureSchema(Layout.FamilyManifestSchema);
-
-        return manifest;
-    }
-
     private static Mapper CreateMapper()
     {
         var config = new TypeAdapterConfig();

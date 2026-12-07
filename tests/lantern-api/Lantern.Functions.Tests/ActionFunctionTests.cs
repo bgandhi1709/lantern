@@ -93,7 +93,7 @@ public sealed class ActionFunctionTests
 
         var names = functions.Select(NameOf).ToList();
 
-        Assert.True(functions.Count >= 3);
+        Assert.True(functions.Count >= 2);
         Assert.Equal(names.Count, names.Distinct().Count());
     }
 

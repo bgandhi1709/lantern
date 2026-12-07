@@ -5,7 +5,7 @@ import { ApiError, api } from '../shared/api';
 import { clearAll, readValue } from '../shared/storage';
 import { fakeRestoredSession } from '../test/fakeFirebaseAuth';
 import { AARYA, ROHAN, answerLikeTheApi, registerFamilyOnThisPhone } from '../test/fakeFamily';
-import { CONTENT_POLL_MS, MAX_CONTENT_POLLS, RATE_LIMITED_POLL_MS } from './subjectsOnceReady';
+import { RATE_LIMITED_POLL_MS } from './subjectsPastRateLimit';
 import { useHome } from './useHome';
 
 jest.mock('../shared/api', () => jest.requireActual('../test/fakeApiModule'));
@@ -33,15 +33,19 @@ describe('opening Home', () => {
       ],
     });
     expect(get).toHaveBeenCalledWith(`/v1/children/${AARYA}/subjects`, expect.anything());
+    expect(result.current.children).toEqual([
+      { id: AARYA, name: 'Aarya', classLevel: 6 },
+      { id: ROHAN, name: 'Rohan', classLevel: 3 },
+    ]);
   });
 
-  it('keeps loading and asks again when the Child’s content is still being made', async () => {
-    jest.useFakeTimers();
+  it('shows a failure at once, without asking again, when the Child’s Class has no content', async () => {
     answerLikeTheApi(get, await registerFamilyOnThisPhone());
     const answer = get.getMockImplementation();
     let subjectsCalls = 0;
     get.mockImplementation(async (path: string, schema: unknown) => {
-      if (path === `/v1/children/${AARYA}/subjects` && ++subjectsCalls === 1) {
+      if (path === `/v1/children/${AARYA}/subjects`) {
+        subjectsCalls++;
         throw new ApiError('content-not-ready', 409);
       }
       return answer?.(path, schema);
@@ -49,12 +53,8 @@ describe('opening Home', () => {
 
     const { result } = await renderHook(() => useHome());
 
-    await waitFor(() => expect(subjectsCalls).toBe(1));
-    expect(result.current.subjects).toEqual({ status: 'loading' });
-    await act(() => jest.advanceTimersByTimeAsync(3000));
-    await waitFor(() => expect(result.current.subjects.status).toBe('ready'));
-    expect(subjectsCalls).toBe(2);
-    jest.useRealTimers();
+    await waitFor(() => expect(result.current.subjects).toEqual({ status: 'failed' }));
+    expect(subjectsCalls).toBe(1);
   });
 
   it('shows a failure when the call fails and loads again on retry', async () => {
@@ -101,26 +101,6 @@ describe('opening Home', () => {
     await waitFor(() => expect(next.result.current.activeChild?.name).toBe('Rohan'));
   });
 
-  it('shows a Child still being made as loading while the active Child is already shown', async () => {
-    jest.useFakeTimers();
-    answerLikeTheApi(get, await registerFamilyOnThisPhone());
-    const answer = get.getMockImplementation();
-    get.mockImplementation(async (path: string, schema: unknown) => {
-      if (path === `/v1/children/${ROHAN}/subjects`) throw new ApiError('content-not-ready', 409);
-      return answer?.(path, schema);
-    });
-
-    const { result } = await renderHook(() => useHome());
-
-    await waitFor(() => expect(result.current.subjects.status).toBe('ready'));
-    expect(result.current.activeChild?.name).toBe('Aarya');
-    expect(result.current.children).toEqual([
-      { id: AARYA, name: 'Aarya', classLevel: 6, stillBeingMade: false },
-      { id: ROHAN, name: 'Rohan', classLevel: 3, stillBeingMade: true },
-    ]);
-    jest.useRealTimers();
-  });
-
   it('asks another account on this phone to unlock its own Family, not read this one', async () => {
     answerLikeTheApi(get, await registerFamilyOnThisPhone());
     fakeRestoredSession('token', { uid: 'someone-else', displayName: 'Meera', email: 'm@x.in' });
@@ -156,22 +136,6 @@ describe('opening Home', () => {
 });
 
 describe('when a Child’s call fails', () => {
-  it('stops waiting for content that never arrives and shows a failure', async () => {
-    jest.useFakeTimers();
-    answerLikeTheApi(get, await registerFamilyOnThisPhone());
-    const answer = get.getMockImplementation();
-    get.mockImplementation(async (path: string, schema: unknown) => {
-      if (path === `/v1/children/${AARYA}/subjects`) throw new ApiError('content-not-ready', 409);
-      return answer?.(path, schema);
-    });
-
-    const { result } = await renderHook(() => useHome());
-    await act(() => jest.advanceTimersByTimeAsync(CONTENT_POLL_MS * (MAX_CONTENT_POLLS + 1)));
-
-    await waitFor(() => expect(result.current.subjects).toEqual({ status: 'failed' }));
-    jest.useRealTimers();
-  });
-
   it('waits out a rate limit and shows the Subjects once the call goes through', async () => {
     jest.useFakeTimers();
     answerLikeTheApi(get, await registerFamilyOnThisPhone());
@@ -211,20 +175,5 @@ describe('when a Child’s call fails', () => {
 
     await waitFor(() => expect(result.current.subjects.status).toBe('ready'));
     expect(get.mock.calls.map(([path]) => path)).toEqual([`/v1/children/${AARYA}/subjects`]);
-  });
-
-  it('does not call a sibling whose Subjects failed one that is still being made', async () => {
-    answerLikeTheApi(get, await registerFamilyOnThisPhone());
-    const answer = get.getMockImplementation();
-    get.mockImplementation(async (path: string, schema: unknown) => {
-      if (path === `/v1/children/${ROHAN}/subjects`) throw new ApiError('network', null);
-      return answer?.(path, schema);
-    });
-
-    const { result } = await renderHook(() => useHome());
-
-    await waitFor(() =>
-      expect(result.current.children.map((child) => child.stillBeingMade)).toEqual([false, false]),
-    );
   });
 });

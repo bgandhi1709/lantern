@@ -4,12 +4,10 @@ import type { Board } from '../registration';
 import { getParent } from '../shared/session';
 import { readFamilyKey, readValue, writeValue } from '../shared/storage';
 import type { Subject } from './homeApi';
-import { subjectsOnceReady } from './subjectsOnceReady';
+import { subjectsPastRateLimit } from './subjectsPastRateLimit';
 import { fetchUnlockedFamily } from './unlockedFamily';
 
 export type HomeChild = { id: string; name: string; classLevel: number };
-
-export type SwitcherChild = HomeChild & { stillBeingMade: boolean };
 
 export type SubjectsState =
   { status: 'loading' } | { status: 'failed' } | { status: 'ready'; items: Subject[] };
@@ -33,7 +31,7 @@ export function useHome() {
     const isCancelled = () => cancelled;
 
     const loadSubjects = async (child: HomeChild) => {
-      const state = await subjectsOnceReady(child.id, isCancelled).then(ready, () => FAILED);
+      const state = await subjectsPastRateLimit(child.id, isCancelled).then(ready, () => FAILED);
       if (!cancelled) setSubjectsByChild((current) => ({ ...current, [child.id]: state }));
     };
 
@@ -102,10 +100,7 @@ export function useHome() {
     locked,
     board,
     activeChild: children.find((child) => child.id === activeId) ?? null,
-    children: children.map((child) => ({
-      ...child,
-      stillBeingMade: (subjectsByChild[child.id] ?? LOADING).status === 'loading',
-    })),
+    children,
     subjects,
     switchTo,
     retry,

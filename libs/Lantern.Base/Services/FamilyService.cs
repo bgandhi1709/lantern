@@ -82,18 +82,7 @@ internal sealed class FamilyService(
             ),
         ];
 
-        // Recorded before the rows, so a crash after them still gets every Child its Workspace (D33).
-        var workspaces = await Task.WhenAll(
-            added.Select(child =>
-            {
-                var workspace = new CreateWorkspacePayload(family.FamilyId, child.ChildId, child.ClassLevel);
-                return actions.RecordAsync(ActionType.CreateWorkspace, workspace.ActionId(), workspace, cancellationToken);
-            })
-        );
-
         await Families.RegisterAsync(identity.Uid, family, parent, added, cancellationToken);
-
-        await Task.WhenAll(workspaces.Select(message => actions.SendAsync(message, cancellationToken)));
 
         BaseLog.FamilyRegistered(logger, family.FamilyId, added.Length);
 

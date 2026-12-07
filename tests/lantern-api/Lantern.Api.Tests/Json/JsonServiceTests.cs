@@ -52,7 +52,7 @@ public sealed class JsonServiceTests
     [Fact]
     public void Serialize_AnActionMessage_IsThePinnedWireFormat() =>
         Assert.Equal(
-            """{"id":"a1","type":"create-workspace","payload":"{}","traceParent":null}""",
-            json.Serialize(new ActionMessage("a1", ActionType.CreateWorkspace, "{}"))
+            """{"id":"a1","type":"remove-family","payload":"{}","traceParent":null}""",
+            json.Serialize(new ActionMessage("a1", ActionType.RemoveFamily, "{}"))
         );
 }
