@@ -56,11 +56,13 @@ internal sealed class ChildService(
         child.FamilyId = familyId;
         child.CreatedAt = clock.GetUtcNow();
 
-        await Repository.AddAsync(child, cancellationToken);
+        var result = await Repository.AddOrGetAsync(child, cancellationToken);
+        if (result.Created)
+        {
+            BaseLog.ChildAdded(logger, familyId, child.ChildId);
+        }
 
-        BaseLog.ChildAdded(logger, familyId, child.ChildId);
-
-        return (child, true);
+        return result;
     }
 
     public override async Task<Child> UpdateAsync(Child instance, CancellationToken cancellationToken)

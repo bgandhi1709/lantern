@@ -1,3 +1,5 @@
+using Lantern.Core.Exceptions;
+using Lantern.Core.Constants;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
 using Lantern.Core.Service;
@@ -92,11 +94,12 @@ internal sealed class ProgressRepository(
 
         for (var attempt = 0; attempt < MaxStartAttempts; attempt++)
         {
-            var latest = await AttemptsOf(chapter).OrderByDescending(row => row.AttemptNumber).FirstOrDefaultAsync(cancellationToken);
-            if (latest?.PlanId == planId)
+            if (await AttemptsOf(chapter).AnyAsync(row => row.PlanId == planId, cancellationToken))
             {
                 return;
             }
+
+            var latest = await AttemptsOf(chapter).OrderByDescending(row => row.AttemptNumber).FirstOrDefaultAsync(cancellationToken);
 
             var started = await attempts.TryAddAsync(
                 new ChapterAttemptEntity
@@ -140,7 +143,7 @@ internal sealed class ProgressRepository(
 
                 if (await done.CountAsync(cancellationToken) >= latest.ConceptCount)
                 {
-                    throw new InvalidOperationException("Every Concept of the Plan is already done.");
+                    throw new LanternException(LanternErrorCode.ConceptsAllDone);
                 }
 
                 await conceptsDone.AddAsync(
@@ -181,11 +184,12 @@ internal sealed class ProgressRepository(
             async () =>
             {
                 var latest = await LatestLockedAsync(chapter, cancellationToken);
-                var ofAttempt = ChecksOf(chapter).Where(row => row.AttemptNumber == latest.AttemptNumber);
-                if (await ofAttempt.AnyAsync(row => row.CheckId == checkId, cancellationToken))
+                if (await ChecksOf(chapter).AnyAsync(row => row.CheckId == checkId, cancellationToken))
                 {
                     return;
                 }
+
+                var ofAttempt = ChecksOf(chapter).Where(row => row.AttemptNumber == latest.AttemptNumber);
 
                 await checks.AddAsync(
                     new ChapterCheckEntity
@@ -224,7 +228,7 @@ internal sealed class ProgressRepository(
         var locked = attemptFilter.Implicit(attempts.Locked(sql), chapter.FamilyId);
 
         return await locked.OrderByDescending(row => row.AttemptNumber).FirstOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException("The Chapter has no Attempt.");
+            ?? throw new LanternException(LanternErrorCode.ChapterNotPlanned);
     }
 
     private static ChapterProgress ToModel(ChapterProgressEntity row) =>

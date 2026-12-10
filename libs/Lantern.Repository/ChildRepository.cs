@@ -29,9 +29,13 @@ internal sealed class ChildRepository(
     public override async Task<IReadOnlyList<Child>> CollectionAsync(Guid familyId, CancellationToken cancellationToken) =>
         Mapper.Map<List<Child>>(await Implicit(familyId).OrderBy(child => child.Position).ToListAsync(cancellationToken));
 
-    public override async Task<Child> AddAsync(Child instance, CancellationToken cancellationToken)
+    public override async Task<Child> AddAsync(Child instance, CancellationToken cancellationToken) =>
+        (await AddOrGetAsync(instance, cancellationToken)).Child;
+
+    public async Task<(Child Child, bool Created)> AddOrGetAsync(Child instance, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(instance);
+        (Child Child, bool Created) result = (instance, true);
 
         await UnitOfWork.TransactionAsync(
             async () =>
@@ -43,9 +47,10 @@ internal sealed class ChildRepository(
 
                 var stored = await Implicit(instance.FamilyId).ToListAsync(cancellationToken);
 
-                if (stored.Any(child => child.ChildId == instance.ChildId))
+                if (stored.Find(child => child.ChildId == instance.ChildId) is { } existing)
                 {
-                    throw new LanternException(LanternErrorCode.FamilyChanged);
+                    result = existing.Status == Deleting ? throw new LanternException(LanternErrorCode.ChildDeleting) : (Mapper.Map<Child>(existing), false);
+                    return;
                 }
 
                 if (stored.Count(child => child.Status == Active) >= Child.MaxPerFamily)
@@ -61,7 +66,7 @@ internal sealed class ChildRepository(
             cancellationToken
         );
 
-        return instance;
+        return result;
     }
 
     public override async Task<Child> UpdateAsync(Child instance, CancellationToken cancellationToken)

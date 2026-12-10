@@ -52,6 +52,30 @@ public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, ID
     }
 
     [Fact]
+    public async Task StartAttemptAsync_AnEarlierPlanSentAgainAfterANewOne_StartsNothing()
+    {
+        var first = Guid.NewGuid();
+        await Repository.StartAttemptAsync(NumberPlay, first, 5, "v1", Day, CancellationToken.None);
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 4, "v1", Day.AddDays(1), CancellationToken.None);
+
+        await Repository.StartAttemptAsync(NumberPlay, first, 5, "v1", Day.AddDays(2), CancellationToken.None);
+
+        var chapter = Assert.Single(await Repository.ChaptersAsync(FamilyId, ChildId, 6, CancellationToken.None));
+        Assert.Equal((2, 4), (chapter.AttemptCount, chapter.ConceptCount));
+    }
+
+    [Fact]
+    public async Task StartAttemptAsync_TheSamePlanFiveTimesAtOnce_StartsOneAttempt()
+    {
+        var planId = Guid.NewGuid();
+
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Repository.StartAttemptAsync(NumberPlay, planId, 5, "v1", Day, CancellationToken.None)));
+
+        var chapter = Assert.Single(await Repository.ChaptersAsync(FamilyId, ChildId, 6, CancellationToken.None));
+        Assert.Equal(1, chapter.AttemptCount);
+    }
+
+    [Fact]
     public async Task StartAttemptAsync_ANewPlan_StartsASecondAttempt_AndTheCountRestarts()
     {
         await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 5, "v1", Day, CancellationToken.None);
@@ -98,7 +122,7 @@ public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, ID
 
     [Fact]
     public async Task MarkConceptDoneAsync_AChapterWithNoAttempt_IsRefused() =>
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.MarkConceptDoneAsync(NumberPlay, "c1", Day, CancellationToken.None));
+        await Errors.ThrowsAsync(LanternErrorCode.ChapterNotPlanned, () => Repository.MarkConceptDoneAsync(NumberPlay, "c1", Day, CancellationToken.None));
 
     [Fact]
     public async Task MarkConceptDoneAsync_MoreConceptsThanThePlanHas_IsRefused()
@@ -106,7 +130,7 @@ public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, ID
         await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 1, "v1", Day, CancellationToken.None);
         await Repository.MarkConceptDoneAsync(NumberPlay, "c1", Day, CancellationToken.None);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.MarkConceptDoneAsync(NumberPlay, "c2", Day, CancellationToken.None));
+        await Errors.ThrowsAsync(LanternErrorCode.ConceptsAllDone, () => Repository.MarkConceptDoneAsync(NumberPlay, "c2", Day, CancellationToken.None));
     }
 
     [Fact]
@@ -147,6 +171,20 @@ public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, ID
     }
 
     [Fact]
+    public async Task RecordCheckAsync_ACheckSentAgainAfterANewAttempt_CountsOnce()
+    {
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 5, "v1", Day, CancellationToken.None);
+        var checkId = Guid.NewGuid();
+        await Repository.RecordCheckAsync(NumberPlay, checkId, Day.AddDays(3), Marks(true, false), "v1", CancellationToken.None);
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 5, "v1", Day.AddDays(4), CancellationToken.None);
+
+        await Repository.RecordCheckAsync(NumberPlay, checkId, Day.AddDays(5), Marks(true, false), "v1", CancellationToken.None);
+
+        var history = await Repository.AttemptsAsync(NumberPlay, CancellationToken.None);
+        Assert.Equal([0, 1], history.Select(attempt => attempt.Checks.Count));
+    }
+
+    [Fact]
     public async Task RecordCheckAsync_ARetryInTheSameAttempt_IsAnotherCheck_AndTheLatestScoreIsTheRetry()
     {
         await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 5, "v1", Day, CancellationToken.None);
@@ -173,7 +211,7 @@ public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, ID
 
     [Fact]
     public async Task RecordCheckAsync_AChapterWithNoAttempt_IsRefused() =>
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.RecordCheckAsync(NumberPlay, Guid.NewGuid(), Day, Marks(true), "v1", CancellationToken.None));
+        await Errors.ThrowsAsync(LanternErrorCode.ChapterNotPlanned, () => Repository.RecordCheckAsync(NumberPlay, Guid.NewGuid(), Day, Marks(true), "v1", CancellationToken.None));
 
     [Fact]
     public async Task RecordCheckAsync_ACheckWithNoQuestions_IsRefused()

@@ -31,7 +31,7 @@ internal sealed class LocalApiFactory(string contentRoot) : WebApplicationFactor
             services.AddSingleton<OutboxEmailService>();
             services.AddSingleton<IEmailService>(serviceProvider => serviceProvider.GetRequiredService<OutboxEmailService>());
             services.AddTransient<IStartupFilter, OutboxEndpoint>();
-            services.AddHostedService<SeedOnStartup>();
+            services.Insert(0, ServiceDescriptor.Singleton<IHostedService, SeedOnStartup>());
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, AcceptEmulatorTokens);
         });
     }

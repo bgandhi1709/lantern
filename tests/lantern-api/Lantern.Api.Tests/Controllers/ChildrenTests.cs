@@ -63,6 +63,18 @@ public sealed class ChildrenTests(AzuriteFixture azurite, SqlFixture sql) : IDis
     }
 
     [Fact]
+    public async Task Add_SameChildIdFiveTimesAtOnce_OneIs201_TheRestAre200_AndOneChildIsAdded()
+    {
+        using var client = await RegisteredAsync();
+        var id = Guid.NewGuid();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => client.PostAsJsonAsync(ApiClientExtensions.Children, NewChild(id, "Kavya"))));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Created], responses.Select(response => response.StatusCode).Order());
+        Assert.Equal(3, (await MeAsync(client)).Children.Count);
+    }
+
+    [Fact]
     public async Task Add_TwinsWithTheSameName_AreTwoChildren()
     {
         using var client = await RegisteredAsync();

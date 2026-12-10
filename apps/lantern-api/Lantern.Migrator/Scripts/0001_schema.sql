@@ -46,6 +46,7 @@ CREATE TABLE chapter_attempt (
     concept_count int NOT NULL,
     content_version varchar(64) NULL,
     CONSTRAINT pk_chapter_attempt PRIMARY KEY (family_id, child_id, class_level, chapter_id, attempt_number),
+    CONSTRAINT uq_chapter_attempt_plan UNIQUE (family_id, child_id, class_level, chapter_id, plan_id),
     CONSTRAINT fk_chapter_attempt_child FOREIGN KEY (family_id, child_id) REFERENCES child (family_id, child_id) ON DELETE CASCADE
 );
 
@@ -77,6 +78,7 @@ CREATE TABLE chapter_check (
     content_version varchar(64) NULL,
     CONSTRAINT pk_chapter_check PRIMARY KEY (family_id, child_id, class_level, chapter_id, attempt_number, check_id),
     CONSTRAINT uq_chapter_check_number UNIQUE (family_id, child_id, class_level, chapter_id, attempt_number, check_number),
+    CONSTRAINT uq_chapter_check_id UNIQUE (family_id, child_id, class_level, chapter_id, check_id),
     CONSTRAINT fk_chapter_check_attempt FOREIGN KEY (family_id, child_id, class_level, chapter_id, attempt_number)
         REFERENCES chapter_attempt (family_id, child_id, class_level, chapter_id, attempt_number) ON DELETE CASCADE
 );

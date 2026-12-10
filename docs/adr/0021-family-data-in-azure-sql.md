@@ -24,8 +24,18 @@ change: the repositories keep their names and contracts and now read and write S
 - **Concurrency** comes from transactions, `UPDLOCK` row locks and unique keys. Registration is one transaction, and the
   limit of six Children locks the Family row. Marking a Concept done and recording a Check lock the latest Attempt.
   Duplicate-key errors (2627, 2601) read as "already there", which keeps the ledger and registration idempotent.
+- **Repeats change nothing, across Attempts too.** A Plan id starts at most one Attempt of a Chapter, and a Check id is
+  recorded once per Chapter; unique keys on both hold under a race. The same Child id sent twice, at once or later,
+  adds one Child and the repeat gets it back (200), so `family-changed` is gone. Marking a Concept on an unplanned
+  Chapter is `chapter-not-planned`, and past the Plan's count is `concepts-all-done`.
 - **The action ledger** is `action_ledger` with one `action_done` row per subscriber, so two subscribers finishing at once
   never race. It belongs to no Family. It does not yet commit in the same transaction as the change that caused it.
+- **The network is open to Azure, the sign-in is not.** The firewall allows Azure services (`AllowAllWindowsAzureIps`),
+  which is every Azure tenant at the network level, because Container Apps on the consumption plan have no fixed
+  outbound address. Only Entra identities with a database user get in: the deploy identity and `id-lantern-uat`. A
+  private endpoint closes the network side when the environment moves to a virtual network. Accepted cost.
+- **The connection pool is SqlClient's default**: an idle connection is closed after four to eight minutes, so the
+  database sees no connection soon after the last request and can pause after `autoPauseDelayMinutes`.
 - **Wake from pause fails fast**: no retry policy. The release prints how long its first connection took. If that wait is
   over 5 seconds, it must be raised before anything depends on it.
 - **Licences.** `Microsoft.Data.SqlClient.SNI.runtime` and `Microsoft.Identity.Client.NativeInterop` come with SqlClient
