@@ -13,11 +13,11 @@ internal sealed class FunctionsHost : IDisposable
     private readonly ServiceProvider provider;
     private int delivered;
 
-    public FunctionsHost(string connectionString, IReadOnlyDictionary<string, string> settings = null, Action<IServiceCollection> configure = null)
+    public FunctionsHost(string connectionString, string sqlConnectionString, IReadOnlyDictionary<string, string> settings = null, Action<IServiceCollection> configure = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddJsonFile(TestSettings.FilePath, optional: false)
-            .AddInMemoryCollection(new Dictionary<string, string> { ["Storage:ConnectionString"] = connectionString })
+            .AddInMemoryCollection(new Dictionary<string, string> { ["Storage:ConnectionString"] = connectionString, ["Sql:ConnectionString"] = sqlConnectionString })
             .AddInMemoryCollection(settings ?? new Dictionary<string, string>())
             .Build();
 

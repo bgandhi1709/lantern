@@ -36,7 +36,7 @@ public static class CoreModule
         services.TryAddSingleton<IOneTimeCodeGenerator, OneTimeCodeGenerator>();
         services.TryAddSingleton<ContentLayout>();
         services.TryAddSingleton<IPageCalculator, PageCalculator>();
-        services.TryAddSingleton<IActionPublisher, ActionPublisher>();
+        services.TryAddScoped<IActionPublisher, ActionPublisher>();
 
         services.TryAddSingleton(serviceProvider =>
         {

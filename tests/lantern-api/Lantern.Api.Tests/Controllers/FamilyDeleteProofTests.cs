@@ -7,9 +7,9 @@ using Lantern.Core.Constants;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class FamilyDeleteProofTests(AzuriteFixture azurite) : IDisposable
+public sealed class FamilyDeleteProofTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString);
 
     [Fact]
     public async Task Delete_WithNoProof_OrAGarbageOne_Returns403_AndTheFamilyStays()

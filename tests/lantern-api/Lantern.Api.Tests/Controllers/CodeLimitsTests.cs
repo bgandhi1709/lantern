@@ -7,7 +7,7 @@ using Lantern.Core.Constants;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class CodeLimitsTests(AzuriteFixture azurite) : IDisposable
+public sealed class CodeLimitsTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
     private readonly List<LanternApiFactory> factories = [];
 
@@ -71,6 +71,7 @@ public sealed class CodeLimitsTests(AzuriteFixture azurite) : IDisposable
     {
         var factory = new LanternApiFactory(
             azurite.ConnectionString,
+            sql.ConnectionString,
             new Dictionary<string, string>
             {
                 ["RateLimits:CodeRequestsPerMinute"] = requestsPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),

@@ -1,6 +1,6 @@
 # Run the API locally over HTTPS
 
-Serves the API at `https://local.lantern.api` in Docker, with stand-ins beside it for everything that is not local: an Azurite table and blob emulator, the Cosmos DB Linux emulator (`cosmos`), the Firebase
+Serves the API at `https://local.lantern.api` in Docker, with stand-ins beside it for everything that is not local: an Azurite blob emulator, SQL Server 2022 (`sql`, on `127.0.0.1:14330`, user `sa`), the Cosmos DB Linux emulator (`cosmos`), the Firebase
 Auth Emulator, and LavinMQ (the engine CloudAMQP hosts) with the real `Lantern.Functions` image beside the API.
 Works from WSL and from Windows.
 
@@ -57,7 +57,7 @@ E2E_BASE_URL=https://local.lantern.api E2E_AUTH_EMULATOR=http://127.0.0.1:9099 \
   dotnet test --project tests/lantern-api/Lantern.Api.Test.Integration --filter-trait "Category=E2E"
 ```
 
-`GET https://local.lantern.api/dev/outbox?to=<email>` (this Docker host only) lists the emails the API would have sent, in place of Azure Communication Services; a One-time code is the 6 digits in the text. The E2E tests read it. `POST https://local.lantern.api/dev/seed-progress` (this Docker host only, never the real API) gives every Child that has none a sample history in the `progress` table: one Chapter planned a second time after two Checks, one Checked, one Taught and one Planned. Add `?childId=` for one Child. The E2E tests call it for their own Child, and it is how to see the Chapter history on the emulator for a Child registered through the app.
+`GET https://local.lantern.api/dev/outbox?to=<email>` (this Docker host only) lists the emails the API would have sent, in place of Azure Communication Services; a One-time code is the 6 digits in the text. The E2E tests read it. `POST https://local.lantern.api/dev/seed-progress` (this Docker host only, never the real API) gives every Child that has none a sample history in SQL: one Chapter planned a second time after two Checks, one Checked, one Taught and one Planned. Add `?childId=` for one Child. The E2E tests call it for their own Child, and it is how to see the Chapter history on the emulator for a Child registered through the app.
 
 On every start the API container also turns each Class manifest it finds in the `ncert` and `ssc` containers into the class document of the local Cosmos DB emulator (database `lantern`, container `content`), standing in for the one-off migration (D136, D138): the API reads Subjects, Chapters and a Chapter's place from there, so a new Child has Subjects at once. It creates the database and container itself, because the emulator has no Bicep. The emulator runs over http (`http://127.0.0.1:8091` on the host, the public emulator key; not 8081, which Metro needs), so no code skips a certificate check. After `load-uat-masters.sh` the class documents hold UAT's real content.
 
@@ -76,7 +76,7 @@ None of this can reach another environment: the stand-ins are not in the API or 
 tokens are unsigned, so the local host relaxes signature checking; issuer, audience and expiry are still checked (the
 tests prove a wrong one gets 401).
 
-Table and Blob data is kept in the `lantern-local_azurite-data` volume. Reset it with
+Blob data is kept in the `lantern-local_azurite-data` volume; the API applies the SQL schema on start, and SQL data lives in the container. Reset both with
 `docker compose -f deploy/local/docker-compose.yml down -v`.
 
 ## Notes

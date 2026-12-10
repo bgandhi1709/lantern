@@ -10,6 +10,8 @@ namespace Lantern.Core.Repository;
 /// </remarks>
 public interface IChildRepository : IRepositoryBase<Child>
 {
+    Task<(Child Child, bool Created)> AddOrGetAsync(Child instance, CancellationToken cancellationToken);
+
     /// <summary>Hides the Child from its Parents. Safe to repeat, and a row that is already gone is not an error.</summary>
     Task MarkDeletingAsync(Guid familyId, Guid childId, CancellationToken cancellationToken);
 

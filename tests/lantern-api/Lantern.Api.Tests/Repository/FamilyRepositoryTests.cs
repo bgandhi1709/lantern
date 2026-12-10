@@ -1,17 +1,16 @@
-using Azure;
-using Azure.Data.Tables;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
+using Lantern.Repository.Entities;
+using Microsoft.Data.SqlClient;
 
 namespace Lantern.Api.Tests.Repository;
 
 [Collection(ApiCollection.Name)]
-// Real Azurite: batch atomicity and 409 behaviour are emulator behaviour a fake would hide.
-public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
+public sealed class FamilyRepositoryTests(SqlFixture sql) : IDisposable
 {
-    private readonly RepositoryHarness harness = new(azurite.ConnectionString);
+    private readonly RepositoryHarness harness = new(sql.ConnectionString);
 
     [Fact]
     public async Task RegisterAsync_ThenRead_ReturnsParentFamilyAndChildrenInOrder()
@@ -37,12 +36,11 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
     public async Task RegisterAsync_TenAtOnce_ExactlyOneWinsAndLosersLeaveNoFamilyBehind()
     {
         var uid = NewUid();
+        var candidates = Enumerable.Range(0, 10).Select(_ => NewFamily()).ToList();
 
-        var attempts = Enumerable
-            .Range(0, 10)
-            .Select(async _ =>
+        var attempts = candidates
+            .Select(async family =>
             {
-                var family = NewFamily();
                 try
                 {
                     await harness.FamilyRepository().RegisterAsync(uid, family, NewParent(family), [NewChild(family, 0)], CancellationToken.None);
@@ -55,24 +53,20 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
             });
 
         Assert.Equal(1, (await Task.WhenAll(attempts)).Count(won => won));
-        Assert.Single((await harness.Families.QueryAsync<TableEntity>().ToListAsync()).Select(row => row.PartitionKey).Distinct());
+        var ids = candidates.Select(family => family.FamilyId).ToList();
+        Assert.Single(await harness.Sql.RowsAsync<FamilyEntity>(row => ids.Contains(row.FamilyId)));
+        Assert.Single(await harness.Sql.RowsAsync<ChildEntity>(row => ids.Contains(row.FamilyId)));
     }
 
     [Fact]
-    public async Task RegisterAsync_KeepsEachChildInTheFamilyPartitionOnly()
+    public async Task RegisterAsync_WritesOneParentAndEachChild_UnderTheFamily()
     {
         var uid = NewUid();
         var family = NewFamily();
         await harness.FamilyRepository().RegisterAsync(uid, family, NewParent(family), [NewChild(family, 0), NewChild(family, 1)], CancellationToken.None);
 
-        var parentRows = await harness.Parents.QueryAsync<TableEntity>().Select(row => row.RowKey).ToListAsync();
-        var familyRows = await harness
-            .Families.QueryAsync<TableEntity>(row => row.PartitionKey == family.FamilyId.ToString("D"))
-            .Select(row => row.RowKey.Split('_')[0])
-            .ToListAsync();
-
-        Assert.Equal(["profile"], parentRows);
-        Assert.Equal(["child", "child", "family", "parent"], familyRows.Order());
+        Assert.Single(await harness.Sql.RowsAsync<ParentEntity>(row => row.FamilyId == family.FamilyId));
+        Assert.Equal(2, (await harness.Sql.RowsAsync<ChildEntity>(row => row.FamilyId == family.FamilyId)).Count);
     }
 
     [Fact]
@@ -84,9 +78,13 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
         var child = NewChild(family, 0, "Aarav");
         await harness.FamilyRepository().RegisterAsync(uid, family, parent, [child], CancellationToken.None);
 
-        var rows = await harness.Families.QueryAsync<TableEntity>().ToListAsync();
-        rows.AddRange(await harness.Parents.QueryAsync<TableEntity>().ToListAsync());
-        var values = rows.SelectMany(row => ((IDictionary<string, object>)row).Values).OfType<string>().ToList();
+        List<object> rows =
+        [
+            .. await harness.Sql.RowsAsync<FamilyEntity>(row => row.FamilyId == family.FamilyId),
+            .. await harness.Sql.RowsAsync<ParentEntity>(row => row.FamilyId == family.FamilyId),
+            .. await harness.Sql.RowsAsync<ChildEntity>(row => row.FamilyId == family.FamilyId),
+        ];
+        var values = rows.SelectMany(row => row.GetType().GetProperties().Select(property => property.GetValue(row))).OfType<string>().ToList();
 
         foreach (var sent in new[] { parent.Name, parent.Email, child.Name, child.BirthYear, family.RecoveryWrappedKey })
         {
@@ -94,7 +92,7 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
         }
 
         Assert.DoesNotContain(values, value => value.Contains(uid, StringComparison.Ordinal));
-        Assert.Equal("Ssc", rows.Single(row => row.RowKey == "family").GetString("Board"));
+        Assert.Equal("Ssc", rows.OfType<FamilyEntity>().Single().Board);
     }
 
     [Fact]
@@ -130,7 +128,7 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
         );
 
         Assert.Equal(family.FamilyId, (await harness.FamilyRepository().FindParentAsync(uid, CancellationToken.None))!.FamilyId);
-        Assert.Empty(await harness.Families.QueryAsync<TableEntity>(row => row.PartitionKey == again.FamilyId.ToString("D")).ToListAsync());
+        Assert.Empty(await harness.Sql.RowsAsync<FamilyEntity>(row => row.FamilyId == again.FamilyId));
     }
 
     [Fact]
@@ -152,57 +150,33 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
         Assert.Equal(TimeSpan.Zero, stored.ConsentAt.Offset);
     }
 
-    // Families registered before the Board existed have no Board column; they follow CBSE and need no migration.
     [Fact]
-    public async Task AFamilyRowWithNoBoard_ReadsAsCbse()
+    public async Task AMissingSchema_FailsLoudly_AndNeverReadsAsNotRegistered()
     {
-        var familyId = Guid.NewGuid();
-        await harness.Families.CreateIfNotExistsAsync();
-        await harness.Families.AddEntityAsync(new TableEntity(familyId.ToString("D"), "family")
-        {
-            ["FamilyId"] = familyId,
-            ["Region"] = "Gujarat",
-            ["CreatedAt"] = DateTimeOffset.UtcNow,
-        });
+        using var empty = new RepositoryHarness(sql.EmptyDatabase());
+        var family = NewFamily();
 
-        var stored = await harness.FamilyRepository().SingleAsync(familyId, familyId, CancellationToken.None);
-
-        Assert.Equal(BoardType.Cbse, stored.Board);
+        await Assert.ThrowsAsync<SqlException>(() => empty.FamilyRepository().FindParentAsync(NewUid(), CancellationToken.None));
+        await Assert.ThrowsAsync<SqlException>(() =>
+            empty.FamilyRepository().RegisterAsync(NewUid(), family, NewParent(family), [NewChild(family, 0)], CancellationToken.None)
+        );
     }
 
     [Fact]
-    public async Task WithoutCreateTables_MissingTables_FailsAndNothingIsCreated()
+    public async Task AQueryWithoutAFamilyId_IsRefused()
     {
-        var service = new TableServiceClient(azurite.ConnectionString);
-        using var azureStyle = new RepositoryHarness(azurite.ConnectionString, createTables: false);
-        var family = NewFamily();
-
-        var register = await Assert.ThrowsAnyAsync<RequestFailedException>(() =>
-            azureStyle.FamilyRepository().RegisterAsync(NewUid(), family, NewParent(family), [NewChild(family, 0)], CancellationToken.None)
-        );
-        var read = await Assert.ThrowsAnyAsync<RequestFailedException>(() =>
-            azureStyle.FamilyRepository().FindParentAsync(NewUid(), CancellationToken.None)
-        );
-
-        Assert.Equal((404, 404), (register.Status, read.Status));
-        Assert.DoesNotContain(service.Query(table => table.Name == azureStyle.Parents.Name || table.Name == azureStyle.Families.Name), _ => true);
+        await Assert.ThrowsAsync<ArgumentException>(() => harness.FamilyRepository().SingleOrNullAsync(Guid.Empty, Guid.NewGuid(), CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => harness.FamilyRepository().RemoveParentsAsync(Guid.Empty, CancellationToken.None));
     }
 
     [Fact]
-    public async Task WithoutCreateTables_ExistingTables_Works()
+    public async Task AnotherFamilysRow_IsExactlyAsMissingAsAnUnknownId()
     {
-        var service = new TableServiceClient(azurite.ConnectionString);
-        var parentsName = $"parents{Guid.NewGuid():N}";
-        var familiesName = $"families{Guid.NewGuid():N}";
-        await service.CreateTableAsync(parentsName);
-        await service.CreateTableAsync(familiesName);
-        using var azureStyle = new RepositoryHarness(azurite.ConnectionString, createTables: false, parentsName, familiesName);
-        var uid = NewUid();
-        var family = NewFamily();
+        var (_, family) = await RegisteredAsync();
+        var (_, other) = await RegisteredAsync();
 
-        await azureStyle.FamilyRepository().RegisterAsync(uid, family, NewParent(family), [NewChild(family, 0)], CancellationToken.None);
-
-        Assert.NotNull(await azureStyle.FamilyRepository().FindParentAsync(uid, CancellationToken.None));
+        Assert.Null(await harness.FamilyRepository().SingleOrNullAsync(other.FamilyId, family.FamilyId, CancellationToken.None));
+        Assert.Null(await harness.FamilyRepository().SingleOrNullAsync(other.FamilyId, Guid.NewGuid(), CancellationToken.None));
     }
 
     [Fact]
@@ -215,7 +189,7 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
 
         Assert.Null(await harness.FamilyRepository().FindParentAsync(uid, CancellationToken.None));
         Assert.NotNull(await harness.FamilyRepository().FindParentAsync(otherUid, CancellationToken.None));
-        Assert.NotEmpty(await PartitionAsync(family));
+        Assert.NotEmpty(await RowsOfAsync(family));
     }
 
     [Fact]
@@ -227,9 +201,10 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
         await harness.FamilyRepository().EraseAsync(family.FamilyId, CancellationToken.None);
         await harness.FamilyRepository().EraseAsync(family.FamilyId, CancellationToken.None);
 
-        Assert.Empty(await PartitionAsync(family));
+        Assert.Empty(await RowsOfAsync(family));
+        Assert.Empty(await harness.Sql.RowsAsync<ParentEntity>(row => row.FamilyId == family.FamilyId));
         Assert.Null(await harness.FamilyRepository().FindParentAsync(uid, CancellationToken.None));
-        Assert.NotEmpty(await PartitionAsync(other));
+        Assert.NotEmpty(await RowsOfAsync(other));
         Assert.NotNull(await harness.FamilyRepository().FindParentAsync(otherUid, CancellationToken.None));
     }
 
@@ -255,10 +230,11 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
         return (uid, family);
     }
 
-    private async Task<List<TableEntity>> PartitionAsync(Family family) =>
-        await harness.Families.QueryAsync<TableEntity>(row => row.PartitionKey == family.FamilyId.ToString("D")).ToListAsync();
-
-    private static string HarnessChildRow(Child child) => RepositoryHarness.KeyService.ChildRowKey(child.ChildId);
+    private async Task<List<object>> RowsOfAsync(Family family) =>
+        [
+            .. await harness.Sql.RowsAsync<FamilyEntity>(row => row.FamilyId == family.FamilyId),
+            .. await harness.Sql.RowsAsync<ChildEntity>(row => row.FamilyId == family.FamilyId),
+        ];
 
     private static string NewUid() => $"uid-{Guid.NewGuid():N}";
 
@@ -292,6 +268,7 @@ public sealed class FamilyRepositoryTests(AzuriteFixture azurite) : IDisposable
             FamilyId = family.FamilyId,
             ChildId = Guid.NewGuid(),
             Name = name,
+            School = "locked:School",
             ClassLevel = 1,
             BirthYear = "locked:2020",
             Position = position,

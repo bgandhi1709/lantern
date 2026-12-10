@@ -4,9 +4,9 @@ using Lantern.Api.Tests.Infrastructure;
 namespace Lantern.Api.Tests;
 
 [Collection(ApiCollection.Name)]
-public sealed class HealthTests(AzuriteFixture azurite) : IDisposable
+public sealed class HealthTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString);
 
     [Fact]
     public async Task Live_Anonymous_Returns200()

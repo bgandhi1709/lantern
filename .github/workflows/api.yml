@@ -33,6 +33,8 @@ env:
   # cannot sign in; label the PR instead.
   RELEASE: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'deploy-uat') }}
   PARAMS: infra/params/lantern.uat.bicepparam
+  # The deploy identity is the SQL server's Entra admin (ADR-0021); the Bicep parameters read it from here.
+  SQL_ADMIN_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
 
 # One release at a time; never cancel one that is running.
 concurrency:
@@ -167,6 +169,13 @@ jobs:
           RETRY_DELAY_SECONDS=$(sed -n 's/^  retryDelaySeconds: //p' "$PARAMS")
           export RETRY_DELAY_SECONDS
           infra/apply-topology.sh
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      # The schema moves before the new images go live, so new code never meets an old schema; scripts only add, so
+      # the running revision keeps working. Applied by the deploy identity, never by the apps (ADR-0021).
+      - name: Migrate the database
+        run: infra/migrate-sql.sh "$RESOURCE_GROUP" uat
       # The release is one Bicep deployment: it applies any infra change and sets the new images and the API's port in the
       # same revision, so infra, API and Functions app can never collide.
       - run: az deployment group create -g "$RESOURCE_GROUP" -f infra/main.bicep -p "$PARAMS" -n "release-${GITHUB_RUN_ID}"
@@ -174,6 +183,10 @@ jobs:
           CONTAINER_IMAGE: ghcr.io/${{ github.repository_owner }}/lantern-api:${{ needs.image.outputs.tag }}
           FUNCTIONS_IMAGE: ghcr.io/${{ github.repository_owner }}/lantern-functions:${{ needs.image.outputs.tag }}
           CONTAINER_PORT: 8080
+      # Again after Bicep: on the first release the server only exists now. Otherwise every script has run and this
+      # changes nothing.
+      - name: Migrate a database Bicep just created
+        run: infra/migrate-sql.sh "$RESOURCE_GROUP" uat
       # Smoke check: the app is up and refuses an anonymous caller. No secrets, no Firebase.
       - run: |
           fqdn=$(az containerapp show -g "$RESOURCE_GROUP" -n ca-lantern-uat --query properties.configuration.ingress.fqdn -o tsv)

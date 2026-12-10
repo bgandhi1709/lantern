@@ -1,5 +1,7 @@
 # The API is layered: generic services and repositories over Core, Repository and Base
 
+**Amended by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** The repository layer now holds `LanternContext`, `UnitOfWork<TEntity>` and the Family filter. Row locks replace ETags, and personal text arrives already locked by the phone.
+
 The first API grew one folder per idea (Contracts, Repository, Services, Services/Interfaces, Validation) and one small class per step (`FieldCipher`, `FamilyKeyService`, `KeyVaultFamilyKeyWrapper`, `KeyMaterial`, `RegistrationService`, `ChildService`, `ChildDeletion`), with names like `*Profile`, `*View`, `*Record` and `*Body` for the same thing at different steps. Services held storage detail: every one encrypted fields itself and had to know the row keys, because they are the cipher's authenticated data. The user wanted a layered architecture that is easy to extend and test without fragmenting.
 
 Four projects, each with one job and one registration extension:

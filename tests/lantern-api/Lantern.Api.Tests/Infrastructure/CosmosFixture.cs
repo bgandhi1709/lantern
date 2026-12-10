@@ -1,14 +1,9 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
-using System.Text.RegularExpressions;
-using Lantern.Api.Tests.Architecture;
 using Microsoft.Azure.Cosmos;
 
 namespace Lantern.Api.Tests.Infrastructure;
 
-public sealed partial class CosmosFixture : IAsyncLifetime, IDisposable
+public sealed class CosmosFixture : IAsyncLifetime, IDisposable
 {
     public const string EmulatorKey = "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==";
 
@@ -24,10 +19,10 @@ public sealed partial class CosmosFixture : IAsyncLifetime, IDisposable
 
     public async ValueTask InitializeAsync()
     {
-        var port = GetFreeTcpPort();
+        var port = LocalStack.FreeTcpPort();
         Endpoint = string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}/");
 
-        await DockerAsync("run", "-d", "--rm", "--name", name, "-e", "PROTOCOL=http", "-p", $"127.0.0.1:{port}:8081", EmulatorImage());
+        await LocalStack.DockerAsync("run", "-d", "--rm", "--name", name, "-e", "PROTOCOL=http", "-p", $"127.0.0.1:{port}:8081", LocalStack.Image("mcr.microsoft.com/cosmosdb/"));
 
         client = new CosmosClient(Endpoint, EmulatorKey, new CosmosClientOptions { ConnectionMode = ConnectionMode.Gateway, LimitToEndpoint = true });
         Content = await CreateContentAsync();
@@ -43,8 +38,7 @@ public sealed partial class CosmosFixture : IAsyncLifetime, IDisposable
     {
         client?.Dispose();
         client = null;
-        using var remove = Process.Start("docker", ["rm", "-f", name]);
-        remove?.WaitForExit(10_000);
+        LocalStack.RemoveContainer(name);
     }
 
     private async Task<Container> CreateContentAsync()
@@ -65,38 +59,4 @@ public sealed partial class CosmosFixture : IAsyncLifetime, IDisposable
             }
         }
     }
-
-    private static string EmulatorImage()
-    {
-        var compose = File.ReadAllText(Path.Combine(LanternAssemblies.RepositoryRoot.FullName, "deploy", "local", "docker-compose.yml"));
-
-        return ImageLine().Match(compose) is { Success: true } match
-            ? match.Groups["image"].Value
-            : throw new InvalidOperationException("deploy/local/docker-compose.yml names no Cosmos DB emulator image.");
-    }
-
-    private static async Task DockerAsync(params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo("docker", arguments) { RedirectStandardOutput = true, RedirectStandardError = true };
-
-        using var docker = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start 'docker'. The Cosmos DB emulator runs in Docker.");
-        var error = await docker.StandardError.ReadToEndAsync();
-        await docker.WaitForExitAsync();
-
-        if (docker.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"docker {arguments[0]} failed: {error}");
-        }
-    }
-
-    private static int GetFreeTcpPort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
-    [GeneratedRegex(@"image:\s*(?<image>mcr\.microsoft\.com/cosmosdb/\S+)")]
-    private static partial Regex ImageLine();
 }

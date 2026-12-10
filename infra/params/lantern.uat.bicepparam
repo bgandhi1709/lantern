@@ -2,12 +2,12 @@ using '../main.bicep'
 
 param environmentName = 'uat'
 
-param tables = {
-  parents: 'parents'
-  families: 'families'
-  actions: 'actions'
-  progress: 'progress'
+param sql = {
+  database: 'lantern'
+  autoPauseDelayMinutes: 60
 }
+
+param sqlAdminClientId = readEnvironmentVariable('SQL_ADMIN_CLIENT_ID')
 
 // The Workspace container keeps its first name: renaming it would leave every existing Workspace behind.
 param containers = {

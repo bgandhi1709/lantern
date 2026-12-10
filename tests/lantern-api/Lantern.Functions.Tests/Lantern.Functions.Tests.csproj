@@ -10,7 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Azure.Data.Tables" />
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Moq" />
     <PackageReference Include="xunit.v3" />
@@ -22,6 +21,9 @@
 
   <ItemGroup>
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\AzuriteFixture.cs" Link="Shared\AzuriteFixture.cs" />
+    <Compile Include="..\Lantern.Api.Tests\Infrastructure\SqlFixture.cs" Link="Shared\SqlFixture.cs" />
+    <Compile Include="..\Lantern.Api.Tests\Infrastructure\LocalStack.cs" Link="Shared\LocalStack.cs" />
+    <Compile Include="..\Lantern.Api.Tests\Infrastructure\SqlProbe.cs" Link="Shared\SqlProbe.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\TestSettings.cs" Link="Shared\TestSettings.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\TestClock.cs" Link="Shared\TestClock.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\TestServices.cs" Link="Shared\TestServices.cs" />
@@ -39,6 +41,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\apps\lantern-api\Lantern.Functions\Lantern.Functions.csproj" />
+    <ProjectReference Include="..\..\..\apps\lantern-api\Lantern.Migrator\Lantern.Migrator.csproj" />
   </ItemGroup>
 
 </Project>

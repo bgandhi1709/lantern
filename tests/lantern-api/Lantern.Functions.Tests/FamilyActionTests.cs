@@ -12,11 +12,11 @@ using Moq;
 namespace Lantern.Functions.Tests;
 
 [Collection(FunctionsCollection.Name)]
-public sealed class FamilyActionTests(AzuriteFixture azurite) : IDisposable
+public sealed class FamilyActionTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
-    private readonly FunctionsHost host = new(azurite.ConnectionString);
+    private readonly FunctionsHost host = new(azurite.ConnectionString, sql.ConnectionString);
 
-    private readonly StorageProbe storage = new(azurite);
+    private readonly StorageProbe storage = new(azurite, sql);
 
     private IReadOnlyList<ActionMessage> Erasures => [.. host.Sender.Sent.Where(m => m.Type == ActionType.RemoveFamily)];
 
@@ -88,7 +88,7 @@ public sealed class FamilyActionTests(AzuriteFixture azurite) : IDisposable
         failing
             .Setup(s => s.RemoveFamilyAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new RequestFailedException(503, "blob down"));
-        using var broken = new FunctionsHost(azurite.ConnectionString, configure: services => services.AddSingleton(failing.Object));
+        using var broken = new FunctionsHost(azurite.ConnectionString, sql.ConnectionString, configure: services => services.AddSingleton(failing.Object));
 
         await Assert.ThrowsAsync<RequestFailedException>(() => broken.Services.DeliverAsync(Erasures[0]));
 

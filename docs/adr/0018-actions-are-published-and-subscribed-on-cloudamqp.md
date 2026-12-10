@@ -1,5 +1,7 @@
 # Actions are published and subscribed on CloudAMQP
 
+**Amended by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** A subscriber marks an action done by adding its own `action_done` row, which replaces the `DoneBy` list and its ETag check.
+
 Supersedes [ADR-0004](0004-actions-through-service-bus-and-functions.md) for the transport, the dispatcher and the retry
 mechanism. ADR-0003's guarantee (a hard delete is never abandoned), ADR-0004's ledger and its "no timer anywhere", and
 ADR-0006's one-trace goal still hold. Evidence: `docs/research/cloudamqp-pubsub-spike.md`; decisions D119, D121, D122.

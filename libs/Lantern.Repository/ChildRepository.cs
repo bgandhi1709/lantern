@@ -1,136 +1,97 @@
-using Azure;
-using Azure.Data.Tables;
 using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
 using Lantern.Repository.Entities;
+using Lantern.Repository.Filter;
 using Lantern.Repository.UnitOfWork;
 using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lantern.Repository;
 
 internal sealed class ChildRepository(
     IUnitOfWork<ChildEntity> unitOfWork,
     IUnitOfWork<FamilyEntity> families,
-    IMapper mapper,
-    IRowKeyService keyService
-) : BaseRepository<Child, ChildEntity>(unitOfWork, mapper, keyService), IChildRepository
+    IBaseDataFilter<ChildEntity> filter,
+    IBaseDataFilter<FamilyEntity> familyFilter,
+    IMapper mapper
+) : BaseRepository<Child, ChildEntity>(unitOfWork, filter, mapper), IChildRepository
 {
-    private const int MaxEditAttempts = 3;
+    private static readonly string Active = nameof(ChildStatus.Active);
 
-    protected override string RowKeyPrefix => KeyService.ChildRowPrefix;
-
-    protected override string RowKey(Guid id) => KeyService.ChildRowKey(id);
-
-    protected override Guid IdOf(Child model) => model.ChildId;
+    private static readonly string Deleting = nameof(ChildStatus.Deleting);
 
     protected override LanternErrorCode NotFoundCode => LanternErrorCode.ChildNotFound;
 
-    public override async Task<IReadOnlyList<Child>> CollectionAsync(Guid familyId, CancellationToken cancellationToken) =>
-        [.. (await base.CollectionAsync(familyId, cancellationToken)).OrderBy(child => child.Position)];
+    protected override IQueryable<ChildEntity> WithId(IQueryable<ChildEntity> rows, Guid id) => rows.Where(row => row.ChildId == id);
 
-    public override async Task<Child> AddAsync(Child instance, CancellationToken cancellationToken)
+    public override async Task<IReadOnlyList<Child>> CollectionAsync(Guid familyId, CancellationToken cancellationToken) =>
+        Mapper.Map<List<Child>>(await Implicit(familyId).OrderBy(child => child.Position).ToListAsync(cancellationToken));
+
+    public override async Task<Child> AddAsync(Child instance, CancellationToken cancellationToken) =>
+        (await AddOrGetAsync(instance, cancellationToken)).Child;
+
+    public async Task<(Child Child, bool Created)> AddOrGetAsync(Child instance, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(instance);
+        (Child Child, bool Created) result = (instance, true);
 
-        var partition = KeyService.FamilyPartition(instance.FamilyId);
-        // The family row first: an add that lands between the two reads is counted and still breaks this ETag.
-        var family =
-            await families.SingleOrNullAsync(partition, KeyService.FamilyRowKey, cancellationToken)
-            ?? throw new LanternException(LanternErrorCode.FamilyNotFound);
-        var children = await UnitOfWork.PartitionAsync(partition, KeyService.ChildRowPrefix, cancellationToken);
+        await UnitOfWork.TransactionAsync(
+            async () =>
+            {
+                if (!await families.LockAsync(familyFilter.Implicit(families.EmptyQueryable, instance.FamilyId), family => family.CreatedAt, cancellationToken))
+                {
+                    throw new LanternException(LanternErrorCode.FamilyNotFound);
+                }
 
-        if (children.Count(child => child.Status == nameof(ChildStatus.Active)) >= Child.MaxPerFamily)
-        {
-            throw new LanternException(LanternErrorCode.ChildLimitReached);
-        }
+                var stored = await Implicit(instance.FamilyId).ToListAsync(cancellationToken);
 
-        instance.Position = children.Select(child => child.Position).DefaultIfEmpty(-1).Max() + 1;
-        instance.Status = ChildStatus.Active;
+                if (stored.Find(child => child.ChildId == instance.ChildId) is { } existing)
+                {
+                    result = existing.Status == Deleting ? throw new LanternException(LanternErrorCode.ChildDeleting) : (Mapper.Map<Child>(existing), false);
+                    return;
+                }
 
-        try
-        {
-            await UnitOfWork.SubmitAsync(
-                [
-                    new(TableTransactionActionType.Add, ToEntity(instance)),
-                    new(TableTransactionActionType.UpdateMerge, new TableEntity(partition, KeyService.FamilyRowKey)
-                    {
-                        [nameof(FamilyEntity.ChildrenChangedAt)] = instance.CreatedAt,
-                    }, family.ETag),
-                ],
-                cancellationToken
-            );
-        }
-        catch (TableTransactionFailedException ex) when (ex.Status is 409 or 412)
-        {
-            throw new LanternException(LanternErrorCode.FamilyChanged);
-        }
+                if (stored.Count(child => child.Status == Active) >= Child.MaxPerFamily)
+                {
+                    throw new LanternException(LanternErrorCode.ChildLimitReached);
+                }
 
-        return instance;
+                instance.Position = stored.Select(child => child.Position).DefaultIfEmpty(-1).Max() + 1;
+                instance.Status = ChildStatus.Active;
+
+                await UnitOfWork.AddAsync(Mapper.Map<ChildEntity>(instance), cancellationToken);
+            },
+            cancellationToken
+        );
+
+        return result;
     }
 
     public override async Task<Child> UpdateAsync(Child instance, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(instance);
 
-        var changed = ToEntity(instance);
+        var changed = await UnitOfWork.UpdateAsync(
+            WithId(Implicit(instance.FamilyId), instance.ChildId).Where(child => child.Status == Active),
+            row => row
+                .SetProperty(child => child.Name, instance.Name)
+                .SetProperty(child => child.School, instance.School)
+                .SetProperty(child => child.BirthYear, instance.BirthYear),
+            cancellationToken
+        );
 
-        // The row's own ETag keeps an edit from writing a stale Status over a delete that just marked it.
-        for (var attempt = 0; attempt < MaxEditAttempts; attempt++)
-        {
-            var row = await UnitOfWork.SingleOrNullAsync(changed.PartitionKey, changed.RowKey, cancellationToken);
-            if (row is null || row.Status == nameof(ChildStatus.Deleting))
-            {
-                throw new LanternException(LanternErrorCode.ChildNotFound);
-            }
-
-            row.Name = changed.Name;
-            row.School = changed.School;
-            row.BirthYear = changed.BirthYear;
-
-            try
-            {
-                await UnitOfWork.UpdateAsync(row, row.ETag, TableUpdateMode.Replace, cancellationToken);
-            }
-            catch (RequestFailedException ex) when (ex.Status == 412)
-            {
-                continue;
-            }
-
-            instance.ClassLevel = row.ClassLevel;
-            instance.Position = row.Position;
-            instance.CreatedAt = row.CreatedAt;
-            instance.Status = ChildStatus.Active;
-
-            return instance;
-        }
-
-        throw new LanternException(LanternErrorCode.FamilyChanged);
+        return changed == 0
+            ? throw new LanternException(LanternErrorCode.ChildNotFound)
+            : await SingleAsync(instance.FamilyId, instance.ChildId, cancellationToken);
     }
 
-    public async Task MarkDeletingAsync(Guid familyId, Guid childId, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await UnitOfWork.UpdateAsync(
-                new TableEntity(KeyService.FamilyPartition(familyId), RowKey(childId))
-                {
-                    [nameof(ChildEntity.Status)] = nameof(ChildStatus.Deleting),
-                },
-                ETag.All,
-                TableUpdateMode.Merge,
-                cancellationToken
-            );
-        }
-        catch (RequestFailedException ex) when (ex.Status == 404)
-        {
-            // A finished delete already removed it.
-        }
-    }
+    public Task MarkDeletingAsync(Guid familyId, Guid childId, CancellationToken cancellationToken) =>
+        UnitOfWork.UpdateAsync(WithId(Implicit(familyId), childId), row => row.SetProperty(child => child.Status, Deleting), cancellationToken);
 
     public async Task<ChildStatus?> StatusAsync(Guid familyId, Guid childId, CancellationToken cancellationToken) =>
-        await UnitOfWork.SingleOrNullAsync(KeyService.FamilyPartition(familyId), RowKey(childId), cancellationToken) is { } row
-            ? Enum.Parse<ChildStatus>(row.Status)
+        await WithId(Implicit(familyId), childId).Select(child => child.Status).SingleOrDefaultAsync(cancellationToken) is { } status
+            ? Enum.Parse<ChildStatus>(status)
             : null;
 }

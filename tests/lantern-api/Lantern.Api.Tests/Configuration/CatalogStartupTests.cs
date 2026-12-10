@@ -5,9 +5,9 @@ using Microsoft.Extensions.Options;
 namespace Lantern.Api.Tests.Configuration;
 
 [Collection(ApiCollection.Name)]
-public sealed class CatalogStartupTests(AzuriteFixture azurite) : IDisposable
+public sealed class CatalogStartupTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString);
 
     [Theory]
     [InlineData("Cosmos:Endpoint")]
