@@ -21,7 +21,7 @@ AMQP_SECRET=$(key_vault_param amqpUrlSecret)
 SUB_ID=$(az account show --query id -o tsv)
 
 # Every provider main.bicep deploys from. Registration is per subscription, once; the deploy identity cannot do it.
-for ns in Microsoft.Storage Microsoft.App Microsoft.OperationalInsights Microsoft.Insights Microsoft.KeyVault Microsoft.ManagedIdentity Microsoft.Communication Microsoft.DocumentDB; do
+for ns in Microsoft.Storage Microsoft.App Microsoft.OperationalInsights Microsoft.Insights Microsoft.KeyVault Microsoft.ManagedIdentity Microsoft.Communication Microsoft.DocumentDB Microsoft.Sql; do
   echo "Provider ${ns}"
   az provider register --namespace "$ns" --wait -o none
 done
@@ -46,7 +46,6 @@ assign() { # role scope assignee-object-id assignee-type
     --assignee-principal-type "$4" -o none
 }
 echo "Roles for ${IDENTITY}"
-assign "Storage Table Data Contributor" "$RG_ID" "$PRINCIPAL_ID" ServicePrincipal
 # Covers every blob container, so the API reads ncert, ssc and any later one with no further role (D82).
 assign "Storage Blob Data Contributor" "$RG_ID" "$PRINCIPAL_ID" ServicePrincipal
 # The Functions host keeps its own state (leases) in the storage account, which needs Blob Data Owner.
@@ -60,12 +59,8 @@ ME=$(az ad signed-in-user show --query id -o tsv)
 assign "Key Vault Secrets Officer" "$VAULT_ID" "$ME" User
 
 # So the Board content can be uploaded to the ncert blob container once it exists. On the resource
-# group like the Table role above, since the storage account isn't created yet either.
+# group, since the storage account isn't created yet either.
 assign "Storage Blob Data Contributor" "$RG_ID" "$ME" User
-
-# Owner grants no Storage data-plane access on its own (allowSharedKeyAccess is false), so without
-# this the person running this script can't read/write the parents table either - same gap as Blob.
-assign "Storage Table Data Contributor" "$RG_ID" "$ME" User
 
 # Create the secret only if it is missing. Overwriting or rotating it makes every existing
 # registration unreadable.

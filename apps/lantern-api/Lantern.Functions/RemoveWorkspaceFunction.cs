@@ -13,7 +13,6 @@ internal sealed class RemoveWorkspaceFunction(
     IJsonService json,
     IOptions<ActionQueueOptions> options,
     IWorkspaceStore workspaces,
-    IProgressRepository progress,
     IChildRepository children,
     ILogger<RemoveWorkspaceFunction> logger
 ) : ActionFunction<RemoveWorkspacePayload>(ledger, json, options)
@@ -31,7 +30,6 @@ internal sealed class RemoveWorkspaceFunction(
         ArgumentNullException.ThrowIfNull(payload);
 
         await workspaces.RemoveAsync(payload.FamilyId, payload.ChildId, cancellationToken);
-        await progress.RemoveChildAsync(payload.FamilyId, payload.ChildId, cancellationToken);
         await children.RemoveAsync(payload.FamilyId, payload.ChildId, cancellationToken);
 
         FunctionLog.WorkspaceRemoved(logger, payload.FamilyId, payload.ChildId);

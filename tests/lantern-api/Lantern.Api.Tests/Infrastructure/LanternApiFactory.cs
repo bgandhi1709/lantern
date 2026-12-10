@@ -14,7 +14,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 namespace Lantern.Api.Tests.Infrastructure;
 
 // Only the signing-key source is replaced; issuer, audience, lifetime and signature checks are the production settings.
-public sealed class LanternApiFactory(string connectionString, IReadOnlyDictionary<string, string> settings = null) : WebApplicationFactory<Program>
+public sealed class LanternApiFactory(string connectionString, string sqlConnectionString, IReadOnlyDictionary<string, string> settings = null) : WebApplicationFactory<Program>
 {
     public CapturingLoggerProvider Logs { get; } = new();
 
@@ -31,6 +31,7 @@ public sealed class LanternApiFactory(string connectionString, IReadOnlyDictiona
         builder.UseEnvironment("Testing");
         builder.UseSetting("Firebase:ProjectId", TestTokens.ProjectId);
         builder.UseSetting("Storage:ConnectionString", connectionString);
+        builder.UseSetting("Sql:ConnectionString", sqlConnectionString);
         // The fixed values are in appsettings.Testing.json; only what the test run decides is set here.
         builder.ConfigureAppConfiguration(config =>
         {

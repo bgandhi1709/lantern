@@ -1,24 +1,21 @@
-using Azure.Data.Tables;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Actions;
 using Lantern.Core.Constants;
 using Lantern.Repository;
 using Lantern.Repository.Entities;
-using Lantern.Repository.UnitOfWork;
 
 namespace Lantern.Api.Tests.Actions;
 
 [Collection(ApiCollection.Name)]
-// Real Azurite: a missing row and a repeated add are table behaviour a fake would hide.
-public sealed class ActionLedgerTests(AzuriteFixture azurite)
+public sealed class ActionLedgerTests(SqlFixture sql) : IDisposable
 {
     private static readonly DateTimeOffset T0 = new(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
 
-    private readonly TableClient table = new TableServiceClient(azurite.ConnectionString).GetTableClient(
-        $"actions{Guid.NewGuid():N}"
-    );
+    private readonly RepositoryHarness harness = new(sql.CreateDatabase());
 
-    private ActionLedger Ledger => new(new UnitOfWork<ActionEntity>(table, createTable: true));
+    private ActionLedger Ledger => harness.ActionLedger();
+
+    public void Dispose() => harness.Dispose();
 
     [Fact]
     public async Task RecordAsync_RepeatingAnIdChangesNothing()
@@ -26,8 +23,8 @@ public sealed class ActionLedgerTests(AzuriteFixture azurite)
         await Ledger.RecordAsync(Message("a_b", "{\"familyId\":1}"), T0, CancellationToken.None);
         await Ledger.RecordAsync(Message("a_b", "{\"other\":2}"), T0.AddHours(1), CancellationToken.None);
 
-        var row = Assert.Single(await table.QueryAsync<TableEntity>().ToListAsync());
-        Assert.Equal(("RemoveWorkspace", "a_b", "{\"familyId\":1}", T0), (row.PartitionKey, row.RowKey, row.GetString("Payload"), row.GetDateTimeOffset("LastSentAt")));
+        var row = Assert.Single(await harness.Sql.RowsAsync<ActionEntity>(_ => true));
+        Assert.Equal(("RemoveWorkspace", "a_b", "{\"familyId\":1}", T0), (row.ActionType, row.ActionId, row.Payload, row.LastSentAt));
     }
 
     [Fact]
@@ -77,8 +74,6 @@ public sealed class ActionLedgerTests(AzuriteFixture azurite)
     [Fact]
     public async Task MarkDoneAsync_ForARowThatIsGone_IsNotAnError()
     {
-        await table.CreateIfNotExistsAsync();
-
         await Ledger.MarkDoneAsync(ActionType.RemoveWorkspace, "gone", "remove-workspace", CancellationToken.None);
     }
 
@@ -106,7 +101,7 @@ public sealed class ActionLedgerTests(AzuriteFixture azurite)
         await Ledger.ExpireDoneAsync(T0.AddHours(1), CancellationToken.None);
         await Ledger.ExpireDoneAsync(T0.AddHours(1), CancellationToken.None);
 
-        var kept = await table.QueryAsync<TableEntity>().Select(row => row.RowKey).OrderBy(key => key).ToListAsync();
+        var kept = (await harness.Sql.RowsAsync<ActionEntity>(_ => true)).Select(row => row.ActionId).Order().ToList();
         Assert.Equal(["old-nobody", "recent-done"], kept);
     }
 
@@ -145,26 +140,8 @@ public sealed class ActionLedgerTests(AzuriteFixture azurite)
     }
 
     [Fact]
-    public async Task ARowWrittenBeforeDoneMarkersExisted_IsPendingResendableAndFinishable_ButNeverExpires()
-    {
-        await table.CreateIfNotExistsAsync();
-        await table.AddEntityAsync(new TableEntity(nameof(ActionType.RemoveWorkspace), "legacy") { ["Payload"] = "{}", ["LastSentAt"] = T0 });
-
-        Assert.True(await IsPendingAsync("legacy", "remove-workspace"));
-        Assert.Equal([Message("legacy")], await Resendable(T0.AddMinutes(5), T0.AddMinutes(5)));
-
-        await Ledger.MarkDoneAsync(ActionType.RemoveWorkspace, "legacy", "remove-workspace", CancellationToken.None);
-        await Ledger.ExpireDoneAsync(T0.AddDays(30), CancellationToken.None);
-
-        Assert.False(await IsPendingAsync("legacy", "remove-workspace"));
-        Assert.Single(await table.QueryAsync<TableEntity>().ToListAsync());
-    }
-
-    [Fact]
     public async Task MarkSentAsync_ForAnActionAlreadyCompleted_IsNotAnError()
     {
-        await table.CreateIfNotExistsAsync();
-
         await Ledger.MarkSentAsync(ActionType.RemoveWorkspace, "gone", T0, CancellationToken.None);
     }
 

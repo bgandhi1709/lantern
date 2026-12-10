@@ -39,13 +39,14 @@ The diagram is [`docs/architecture/lantern-architecture.html`](docs/architecture
 | Parent app | Expo (React Native, TypeScript), Android first ([ADR-0007](docs/adr/0007-parent-app-in-expo.md)) |
 | Sign-in | Firebase Authentication (Google) |
 | Backend | ASP.NET on .NET 10 in Azure Container Apps, plus Azure Functions for queued actions |
-| Storage | Azure Table and Blob, CloudAMQP (LavinMQ) for actions |
+| Storage | Azure SQL (Family data), Cosmos DB (content), Blob (files), CloudAMQP (LavinMQ) for actions |
 | AI | Claude through the Anthropic API, in a Node.js agent service (ADR-0008) |
 | Infrastructure | Bicep, deployed by GitHub Actions |
 
 ## Status
 
 - **Content.** The NCERT and SSC Books are in their containers; extracting them is a separate repository. Cosmos DB holds them as documents, loaded once by a one-off migration (ADR-0020, #205); every Child reads the shared copy, so a new Child has Subjects at once (#209).
+- **Family data.** Family, Parent, Child, teaching progress and the action ledger are in Azure SQL on the free offer, through EF Core and a Family filter; the release applies the schema with `Lantern.Migrator` (ADR-0021, #210 to #217). Table Storage is gone.
 - **Infrastructure.** UAT is deployed from Bicep by `api.yml` ([`infra/README.md`](infra/README.md)). Actions are published and subscribed on a CloudAMQP LavinMQ broker (ADR-0018, #176), one thin trigger per subscriber; each subscriber records its own done marker on the action ledger (#177); a failed action waits in a delay queue, is parked after 143 retries and raises a CloudAMQP alarm (#178); one trace through the broker follows (#179).
 - **API.** Register, `me`, Family and Child management (a Child is deleted behind an emailed Delete code, ADR-0019), Workspaces, Subjects, Chapters and a Chapter's Attempts and Checks are built (content read from Cosmos DB, #206), and the
   end-to-end tests gate each release. Run it locally with [`deploy/local/README.md`](deploy/local/README.md).

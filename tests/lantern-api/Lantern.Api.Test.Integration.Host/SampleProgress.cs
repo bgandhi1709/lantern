@@ -1,7 +1,5 @@
 using Azure;
-using Azure.Data.Tables;
 using Azure.Storage.Blobs;
-using Lantern.Core.Configuration;
 using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
@@ -9,14 +7,16 @@ using Lantern.Core.Repository;
 using Lantern.Core.Service;
 using Lantern.Core.Storage;
 using Lantern.Repository.Entities;
+using Lantern.Repository.UnitOfWork;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Lantern.Api.Test.Integration.Host;
 
 internal sealed class SampleProgress(
-    TableServiceClient tables,
+    IUnitOfWork<ChildEntity> children,
+    IUnitOfWork<ChapterAttemptEntity> attempts,
     BlobServiceClient blobs,
-    IOptions<StorageOptions> storage,
     IOptions<CatalogOptions> catalog,
     ContentLayout layout,
     IJsonService json,
@@ -33,11 +33,9 @@ internal sealed class SampleProgress(
     public async Task<int> SeedAsync(Guid? onlyChild, bool reset, CancellationToken cancellationToken)
     {
         var seeded = 0;
-        await foreach (var child in tables
-            .GetTableClient(storage.Value.FamiliesTable)
-            .QueryAsync<ChildEntity>(row => row.RowKey.CompareTo("child_") >= 0 && row.RowKey.CompareTo("child`") < 0, cancellationToken: cancellationToken))
+        foreach (var child in await children.EmptyQueryable.Where(row => row.Status == ActiveStatus).ToListAsync(cancellationToken))
         {
-            if (child.Status == ActiveStatus && (onlyChild is null || onlyChild == child.ChildId) && await SeedChildAsync(Guid.Parse(child.PartitionKey), child.ChildId, child.ClassLevel, reset, cancellationToken))
+            if ((onlyChild is null || onlyChild == child.ChildId) && await SeedChildAsync(child.FamilyId, child.ChildId, child.ClassLevel, reset, cancellationToken))
             {
                 seeded++;
             }
@@ -67,7 +65,7 @@ internal sealed class SampleProgress(
 
         if (reset)
         {
-            await progress.RemoveChildAsync(familyId, childId, cancellationToken);
+            await attempts.RemoveAsync(attempts.EmptyQueryable.Where(row => row.FamilyId == familyId && row.ChildId == childId), cancellationToken);
         }
 
         if ((await progress.ChaptersAsync(familyId, childId, classLevel, cancellationToken)).Count > 0)

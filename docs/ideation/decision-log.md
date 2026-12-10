@@ -659,3 +659,12 @@ Issue #209 asked that every rule the copy's tests pinned have a loader test firs
 In the app, Home no longer polls on `content-not-ready` and the Child row loses "getting ready": `content-not-ready` now means the Class has no class document, which waiting does not fix, so it shows the Subjects' failed row with Try again. The 429 wait stays, as `expo-app-standards` rule 9 requires; it moved to `subjectsPastRateLimit`. The registration flow never polled. The API's message for `content-not-ready` now says the Class's books are not available yet.
 
 UAT is cleaned once after the release: the two CloudAMQP queues are deleted by hand (`apply-topology.sh` only adds) and the `family` container is emptied (D137). A `create-workspace` message still queued at release time is dropped with its queue, which is harmless.
+
+### D140. Table Storage is swapped for Azure SQL in one PR; the repositories keep their names; a lean schema with no `plan` table (issues #210 to #217; replaces ADR-0001 and ADR-0016, amends ADR-0003, 0004, 0005, 0018 and 0020, adds ADR-0021)
+D137 planned the SQL repositories as stories built beside the Table ones and switched at the end. The founder chose a direct swap instead: Family data is not live in UAT, so there is nothing to keep running in parallel. Table Storage leaves the code, the tests, Bicep, the bootstrap roles and the local stack in one change. Blob stays for files and Cosmos DB for content.
+
+The repository layer gets a Context, a UnitOfWork that wraps it, and a Family filter (`BaseDataFilter.Implicit`). The founder had asked for an EF global query filter. It was built as an explicit filter instead, because a Function has no caller to read a Family from. An architecture test checks that every query on Family data goes through it.
+
+The schema is lean. There is no `plan` table, since a Plan lives in Cosmos DB. `chapter_attempt` is keyed on Family, Child, Class, Chapter and Attempt number, with the Plan id as a plain column. The Chapter summary is a view. `IProgressRepository.RemoveChildAsync` and `RemoveFamilyAsync` go, because the cascade does their work, and the two removal Functions no longer call them.
+
+Wake from pause fails fast with no retry. The release prints the first connection's time, and a wait over 5 seconds must be raised before anything depends on it. The ledger does not yet join the business transaction, which is left for later. Erasing a Family still removes the Parents first, then clears the wrapped key, then deletes the Family row. The Blob sweep follows, and the ledger drives any retry.

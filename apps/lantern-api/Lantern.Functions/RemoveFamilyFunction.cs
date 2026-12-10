@@ -8,14 +8,11 @@ using Microsoft.Extensions.Options;
 
 namespace Lantern.Functions;
 
-// Erases a Family whose Parents the API already unregistered. The rows go before the Workspaces, so a Workspace being
-// created at the same moment either sees its Child gone and removes itself or is caught by the sweep.
 internal sealed class RemoveFamilyFunction(
     IActionLedger ledger,
     IJsonService json,
     IOptions<ActionQueueOptions> options,
     IWorkspaceStore workspaces,
-    IProgressRepository progress,
     IFamilyRepository families,
     ILogger<RemoveFamilyFunction> logger
 ) : ActionFunction<RemoveFamilyPayload>(ledger, json, options)
@@ -34,7 +31,6 @@ internal sealed class RemoveFamilyFunction(
 
         await families.EraseAsync(payload.FamilyId, cancellationToken);
         await workspaces.RemoveFamilyAsync(payload.FamilyId, cancellationToken);
-        await progress.RemoveFamilyAsync(payload.FamilyId, cancellationToken);
 
         FunctionLog.FamilyErased(logger, payload.FamilyId);
     }

@@ -1,7 +1,7 @@
 using System.Reflection;
 using Azure.Communication.Email;
-using Azure.Data.Tables;
 using Azure.Storage.Blobs;
+using Lantern.Repository;
 using Microsoft.Azure.Cosmos;
 using RabbitMQ.Client;
 
@@ -46,8 +46,7 @@ public sealed class LayerTests
     public static TheoryData<Type, string> ClientOwners =>
         new()
         {
-            { typeof(TableClient), "UnitOfWork`1" },
-            { typeof(TableServiceClient), "UnitOfWork`1" },
+            { typeof(LanternContext), "UnitOfWork`1" },
             { typeof(BlobContainerClient), "WorkspaceStore" },
             { typeof(BlobServiceClient), "WorkspaceStore" },
             { typeof(CosmosClient), "ContentRepository" },
@@ -62,11 +61,24 @@ public sealed class LayerTests
     public void AnAzureClient_IsHeldOnlyByItsOwner(Type client, string owner)
     {
         var holders = LanternAssemblies.Concrete
-            .Where(type => Holds(type, client))
+            .Where(type => type != client && Holds(type, client))
             .Select(type => type.Name)
             .Distinct();
 
         Assert.All(holders, holder => Assert.Equal(owner, holder));
+    }
+
+    [Theory]
+    [InlineData("Microsoft.EntityFrameworkCore")]
+    [InlineData("Microsoft.Data.SqlClient")]
+    public void SqlClientTypes_StayInTheRepositoryLayer(string sqlAssembly)
+    {
+        var referencing = LanternAssemblies.All
+            .Where(assembly => assembly != LanternAssemblies.Repository)
+            .Where(assembly => assembly.GetReferencedAssemblies().Any(reference => reference.Name == sqlAssembly))
+            .Select(assembly => assembly.GetName().Name);
+
+        Assert.Empty(referencing);
     }
 
     [Fact]

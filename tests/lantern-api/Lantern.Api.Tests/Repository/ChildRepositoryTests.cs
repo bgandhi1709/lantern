@@ -1,17 +1,16 @@
-using Azure.Data.Tables;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
+using Lantern.Repository.Entities;
 using static Lantern.Api.Tests.Repository.FamilyRepositoryTests;
 
 namespace Lantern.Api.Tests.Repository;
 
 [Collection(ApiCollection.Name)]
-// Real Azurite: ETag conflicts and merges on missing rows are table behaviour a fake would hide.
-public sealed class ChildRepositoryTests(AzuriteFixture azurite) : IDisposable
+public sealed class ChildRepositoryTests(SqlFixture sql) : IDisposable
 {
-    private readonly RepositoryHarness harness = new(azurite.ConnectionString);
+    private readonly RepositoryHarness harness = new(sql.ConnectionString);
 
     [Fact]
     public async Task AddAsync_TenAtOnceAtFive_ExactlyOneWins()
@@ -110,8 +109,6 @@ public sealed class ChildRepositoryTests(AzuriteFixture azurite) : IDisposable
     [Fact]
     public async Task MarkDeletingAsync_ForARowThatIsGone_IsNotAnError()
     {
-        await harness.Families.CreateIfNotExistsAsync();
-
         await harness.ChildRepository().MarkDeletingAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None);
     }
 
@@ -130,7 +127,28 @@ public sealed class ChildRepositoryTests(AzuriteFixture azurite) : IDisposable
             [sibling.ChildId],
             (await harness.ChildRepository().CollectionAsync(family.FamilyId, CancellationToken.None)).Select(child => child.ChildId)
         );
-        Assert.True((await harness.Families.GetEntityIfExistsAsync<TableEntity>(family.FamilyId.ToString("D"), "family")).HasValue);
+        Assert.NotNull(await harness.FamilyRepository().SingleOrNullAsync(family.FamilyId, family.FamilyId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_TakesTheChildsProgressWithIt_AndLeavesTheSiblings()
+    {
+        var family = NewFamily();
+        var gone = NewChild(family, 0);
+        var sibling = NewChild(family, 1);
+        await harness.FamilyRepository().RegisterAsync(NewUid(), family, NewParent(family), [gone, sibling], CancellationToken.None);
+        foreach (var child in new[] { gone, sibling })
+        {
+            var chapter = new ChapterRef(family.FamilyId, child.ChildId, 1, "chapter-1");
+            await harness.ProgressRepository().StartAttemptAsync(chapter, Guid.NewGuid(), 2, "v1", DateTimeOffset.UtcNow, CancellationToken.None);
+            await harness.ProgressRepository().MarkConceptDoneAsync(chapter, "c1", DateTimeOffset.UtcNow, CancellationToken.None);
+        }
+
+        await harness.ChildRepository().RemoveAsync(family.FamilyId, gone.ChildId, CancellationToken.None);
+
+        Assert.Empty(await harness.Sql.RowsAsync<ChapterAttemptEntity>(row => row.ChildId == gone.ChildId));
+        Assert.Empty(await harness.Sql.RowsAsync<ConceptDoneEntity>(row => row.ChildId == gone.ChildId));
+        Assert.Single(await harness.Sql.RowsAsync<ChapterAttemptEntity>(row => row.ChildId == sibling.ChildId));
     }
 
     [Fact]

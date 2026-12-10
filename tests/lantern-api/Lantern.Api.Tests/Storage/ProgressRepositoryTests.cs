@@ -2,21 +2,26 @@ using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Models;
 using Lantern.Repository;
+using Lantern.Repository.Entities;
 
 namespace Lantern.Api.Tests.Storage;
 
 [Collection(ApiCollection.Name)]
-public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposable
+public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, IDisposable
 {
-    private static readonly Guid FamilyId = Guid.NewGuid();
-    private static readonly Guid ChildId = Guid.NewGuid();
+    private readonly Guid FamilyId = Guid.NewGuid();
+    private readonly Guid ChildId = Guid.NewGuid();
     private static readonly DateTimeOffset Day = new(2026, 10, 20, 17, 0, 0, TimeSpan.Zero);
 
-    private readonly RepositoryHarness harness = new(azurite.ConnectionString);
+    private readonly RepositoryHarness harness = new(sql.ConnectionString);
 
     private ProgressRepository Repository => harness.ProgressRepository();
 
-    private static ChapterRef NumberPlay => new(FamilyId, ChildId, 6, "gegp103");
+    private ChapterRef NumberPlay => new(FamilyId, ChildId, 6, "gegp103");
+
+    public async ValueTask InitializeAsync() => await ChildAsync(FamilyId, ChildId);
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task ChaptersAsync_AChildWhoStartedNothing_ReturnsNoRows() =>
@@ -220,6 +225,8 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
     public async Task AttemptsAsync_ReadsOnlyThatChapter_ThatChild_ThatFamily_AndThatClass()
     {
         var other = Guid.NewGuid();
+        await ChildAsync(FamilyId, other);
+        await ChildAsync(other, ChildId);
         await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
         await Repository.StartAttemptAsync(new ChapterRef(FamilyId, ChildId, 6, "gegp10"), Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
         await Repository.StartAttemptAsync(new ChapterRef(FamilyId, other, 6, "gegp103"), Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
@@ -243,9 +250,10 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
     }
 
     [Fact]
-    public async Task RemoveChildAsync_MoreRowsThanOneTransactionHolds_RemovesAllOfThemAndOnlyThatChilds()
+    public async Task RemovingTheChild_RemovesEveryProgressRowOfIt_AndOnlyThatChilds()
     {
         var sibling = Guid.NewGuid();
+        await ChildAsync(FamilyId, sibling);
         await Repository.StartAttemptAsync(new ChapterRef(FamilyId, sibling, 6, "gegp101"), Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
         foreach (var n in Enumerable.Range(1, 120))
         {
@@ -254,13 +262,26 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
             await Repository.RecordCheckAsync(chapter, Guid.NewGuid(), Day, Marks(true), "v1", CancellationToken.None);
         }
 
-        await Repository.RemoveChildAsync(FamilyId, ChildId, CancellationToken.None);
-        await Repository.RemoveChildAsync(FamilyId, ChildId, CancellationToken.None);
+        await harness.ChildRepository().RemoveAsync(FamilyId, ChildId, CancellationToken.None);
 
         Assert.Empty(await Repository.ChaptersAsync(FamilyId, ChildId, 6, CancellationToken.None));
         Assert.Empty(await Repository.AttemptsAsync(new ChapterRef(FamilyId, ChildId, 6, "ch001"), CancellationToken.None));
+        Assert.Empty(await harness.Sql.RowsAsync<ChapterCheckEntity>(row => row.ChildId == ChildId));
         Assert.Single(await Repository.ChaptersAsync(FamilyId, sibling, 6, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task AnotherFamilysProgress_IsNeverReturned()
+    {
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
+        var stranger = new ChapterRef(Guid.NewGuid(), ChildId, 6, "gegp103");
+
+        Assert.Empty(await Repository.ChaptersAsync(stranger.FamilyId, ChildId, 6, CancellationToken.None));
+        Assert.Null(await Repository.ChapterAsync(stranger, CancellationToken.None));
+        Assert.Empty(await Repository.AttemptsAsync(stranger, CancellationToken.None));
+    }
+
+    private Task ChildAsync(Guid familyId, Guid childId) => harness.Sql.AddChildAsync(familyId, childId, 6);
 
     public void Dispose() => harness.Dispose();
 }

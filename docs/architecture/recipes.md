@@ -24,8 +24,8 @@ Reuse is the default. Create a class only when the reuse case fails.
 |---|---|---|
 | Service | The model has no rule beyond Family scoping: inject `IServiceBase<{Noun}>` | The model has its own rules: `{Noun}Service : ServiceBase<{Noun}, I{Noun}Repository>` |
 | Service method | An existing operation (`AddAsync`, `UpdateAsync`, `RemoveAsync`, `SingleAsync`, `CollectionAsync`) fits once you override it | The verb is genuinely new (`AddOrGetAsync`, `RegisterAsync`): add it to `I{Noun}Service` |
-| Repository | The model is stored as one row per id in the Family partition: `BaseRepository` with three members | Never skip it: every stored model has its own `{Noun}Repository`, even when it overrides nothing |
-| Repository method | The base's single, collection, add, update or remove fits | Storage needs a rule the base lacks (ETag retry, a batch with another row, a status-only read): add to `I{Noun}Repository` |
+| Repository | The model is stored as one row per id under the Family: `BaseRepository` with two members | Never skip it: every stored model has its own `{Noun}Repository`, even when it overrides nothing |
+| Repository method | The base's single, collection, add, update or remove fits | Storage needs a rule the base lacks (a row lock, a transaction with another table, a status-only read): add to `I{Noun}Repository` |
 | Store | Blob data belongs to the Workspace: add a method to `IWorkspaceStore` | A new Blob area with its own paths: `{Noun}Store` |
 | Event | Never reuse a type for a different meaning | Each distinct outcome gets its own `ActionType` |
 | JSON | Always: inject `IJsonService`, deserialize into the class that has the JSON's shape, change the object and serialize it back | Never call `JsonSerializer` or walk a `JsonNode` (an architecture test fails) |
@@ -50,19 +50,20 @@ model's `IServiceBase<T>` or `I{Noun}Service`, or it is time for an interactor.
    the status code (`Ok`, `Created`, `Accepted` for queued work).
 6. **Errors.** A new `LanternErrorCode` member gets one line in `ProblemExceptionHandler` with its problem code. Throw it as `new LanternException(code)`.
 7. **Tests.** An in-process controller test in `Lantern.Api.Tests/Controllers` (happy path, another Family's id → 404,
-   bad input → 400), and an Azurite repository test for any new storage rule.
+   bad input → 400), and a SQL repository test (`SqlFixture`) for any new storage rule.
 
 ## New resource
 
 1. **Service model.** `Lantern.Core/Models/{Noun}.cs`, implementing `IFamilyModel`, plaintext, no storage fields.
-2. **Entity.** `Lantern.Repository/Entities/{Noun}Entity.cs`, `internal sealed`, deriving `TableEntityBase`. Mark
-   personal text as a `{Field}Locked` string the phone has already locked; the server stores it as sent.
-3. **Keys.** Add `{Noun}RowPrefix` and `{Noun}RowKey(id)` to `IRowKeyService` and `RowKeyService`. They are cipher
-   context: once released, never changed.
+2. **Table.** A new numbered script in `Lantern.Migrator/Scripts` (`000N_{what}.sql`), never an edit to a released one.
+   The table carries `family_id` in its primary key and a foreign key to its parent with `ON DELETE CASCADE`, so a Family
+   delete reaches it. Personal text is an `_enc` column holding what the phone locked.
+3. **Entity.** `Lantern.Repository/Entities/{Noun}Entity.cs`, `internal sealed`, implementing `IFamilyEntity`; map its
+   table and key in `LanternContext`.
 4. **Repository.** `I{Noun}Repository : IRepositoryBase<{Noun}>` in `Core/Repository`, and
-   `{Noun}Repository : BaseRepository<{Noun}, {Noun}Entity>, I{Noun}Repository` supplying `RowKeyPrefix`, `RowKey` and
-   `IdOf`. Register it scoped in `RepositoryModule` with the `IRepositoryBase<{Noun}>` forward and an
-   `AddUnitOfWork<{Noun}Entity>` line naming its table option.
+   `{Noun}Repository : BaseRepository<{Noun}, {Noun}Entity>, I{Noun}Repository` supplying `NotFoundCode` and
+   `WithId`. Register it scoped in `RepositoryModule` with the `IRepositoryBase<{Noun}>` forward; the UnitOfWork and
+   Filter are open generics and need no line.
 5. **Service.** None if the generic one suffices (see Reuse or create); otherwise the Service row above, registered
    scoped in `BaseModule`.
 6. **API.** `{Noun}Model` and its input models, then `{Nouns}Controller : ResourceControllerBase<{Noun}Model, {Noun}>`

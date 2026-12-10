@@ -1,7 +1,9 @@
 namespace Lantern.Repository.Entities;
 
-internal sealed class ChapterProgressEntity : TableEntityBase
+internal sealed class ChapterProgressEntity : IFamilyEntity
 {
+    public Guid FamilyId { get; set; }
+
     public Guid ChildId { get; set; }
 
     public int ClassLevel { get; set; }

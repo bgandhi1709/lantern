@@ -21,7 +21,7 @@ shape, naming, folder and registration. Each kind's reference class is named in
 | `apps/lantern-api/Lantern.Functions` | One Function per subscriber (`ActionFunction<T>` and a `{Verb}{Noun}Function` per `ActionType`), `FunctionsModule` | HTTP, business rules a service owns |
 | `libs/Lantern.Base` | Services (`I{Model}Service`), validators, normalizers, `BaseModule` | Azure SDK types, row keys, ciphertext, HTTP types, Functions |
 | `libs/Lantern.Core` | Service models, every contract (`IServiceBase<T>`, `IRepositoryBase<T>`, `I{Model}Repository`, `I{Thing}Store`, `IActionLedger`), `ServiceBase<T>`, exceptions, `{Section}Options`, `IIdentityResolver`, crypto, generic external services (`IPublishingService`), action types, payloads and publisher, `CoreModule` | Implementations of storage contracts, entities, anything app-specific |
-| `libs/Lantern.Repository` | Entities (internal), `UnitOfWork<TEntity>`, `BaseRepository<TModel, TEntity>`, repositories, stores, `RepositoryModule` | Business rules, HTTP, service orchestration |
+| `libs/Lantern.Repository` | Entities (internal), `LanternContext`, `UnitOfWork<TEntity>`, `BaseDataFilter<TEntity>`, `BaseRepository<TModel, TEntity>`, repositories, stores, `RepositoryModule` | Business rules, HTTP, service orchestration |
 | `tests/<app>/` | Every test project and every local stand-in (seeder, Docker host) | Production code |
 
 `apps/` and `libs/` hold production code only. Test projects mirror the app they test (`tests/lantern-api/` ↔
@@ -40,7 +40,7 @@ shape, naming, folder and registration. Each kind's reference class is named in
 - **API models** (`Lantern.Api/Models`) are what the app sees. They never leave `Lantern.Api`; a service never takes or
   returns one. What the app may see is decided here alone.
 - **Service models** (`Lantern.Core/Models`) are what services and repositories exchange. They implement
-  `IFamilyModel` when they belong to a Family and carry no storage detail: no partition or row key, no ETag, no
+  `IFamilyModel` when they belong to a Family and carry no storage detail: no key column, no row version, no
   ciphertext.
 - **Entities** (`Lantern.Repository/Entities`) are `internal` and never returned from a repository.
 - Mapping is Mapster only, through one `IRegister` per boundary: `ApiProfile` (API ↔ service); service ↔ entity maps by name, so the
@@ -54,7 +54,7 @@ and the steps for each kind of change are in [`docs/architecture/recipes.md`](do
 its "Reuse or create" table. Review a change against the recipe it should have followed:
 
 - A model with no rule beyond Family scoping has no service class; it uses the open generic `IServiceBase<T>`.
-- A repository supplies only `RowKeyPrefix`, `RowKey` and `IdOf` unless a storage rule differs; a service overrides
+- A repository supplies only `NotFoundCode` and `WithId` unless a storage rule differs; a service overrides
   only the operations whose rules differ, and uses the base's members instead of re-injecting them.
 - A service never injects another model's repository; two or more services in a fixed order make an interactor.
 - Slow or must-finish work is a new `ActionType` and a Function on its own queue bound in
@@ -68,10 +68,11 @@ its "Reuse or create" table. Review a change against the recipe it should have f
 - **Controller**: binds and maps API models, calls one service method, returns the status code. No `try`/`catch`
   (`ProblemExceptionHandler` maps exceptions), no business checks, and never a Family id from the request.
 - **Service**: business rules, `IValidator<T>` validation, normalization, the order of repository calls and of action
-  recording. No Azure SDK type, row key, ETag, ciphertext or HTTP type.
-- **Repository and store**: storage only: keys, ETags, batches, encryption, entity mapping. The only business rule
-  allowed is one that needs storage atomicity (the limit of six Children under the Family row's ETag). Only
-  `UnitOfWork<TEntity>` sends table requests, and only a store (`WorkspaceStore`) sends Blob requests.
+  recording. No Azure SDK or EF Core type, SQL, ciphertext or HTTP type.
+- **Repository and store**: storage only: keys, transactions, row locks, encryption, entity mapping. The only business rule
+  allowed is one that needs storage atomicity (the limit of six Children under a lock on the Family row). Only
+  `UnitOfWork<TEntity>` holds `LanternContext` and sends SQL, every query on Family data starts from the Family filter
+  (`Implicit`), and only a store (`WorkspaceStore`) sends Blob requests.
 - **Function**: one per subscriber; its body finishes one action type with idempotent steps through repositories and
   stores. The `ActionFunction<T>` base checks the ledger and completes it; a Function never touches the ledger itself.
 - **Family scope** comes only from `IIdentityResolver` through `ServiceBase.FamilyIdAsync`, and a model's `FamilyId`
@@ -131,11 +132,11 @@ defaults, suffixes, one type per file, namespaces). Review the rest.
 
 - Every write is safe to repeat: adds take a client id, actions are recorded in the ledger first, deletes ignore a
   missing row.
-- Concurrency is ETags and table batches, never locks or in-memory state.
+- Concurrency is SQL transactions, row locks (`UPDLOCK`) and unique keys, never in-memory state.
 - No shared mutable flags for one-time setup (`volatile bool` check-then-set): `volatile` gives visibility, not
   atomicity. Make the call idempotent, or use `Lazy<T>` or a `SemaphoreSlim`.
-- No `foreach` that awaits one I/O call per item. Rows in one partition go in table batches (at most 100 actions
-  each, `Chunk`); calls to different partitions or tables run together with `Task.WhenAll` over a small, known set;
+- No `foreach` that awaits one I/O call per item. Rows go in one `SaveChanges` or one set-based
+  `ExecuteUpdate`/`ExecuteDelete`; independent calls run together with `Task.WhenAll` over a small, known set;
   a set that grows with the data (blobs under a prefix) streams through `Parallel.ForEachAsync` with a fixed
   `MaxDegreeOfParallelism`. Reference: `FamilyRepository.EraseAsync`, `WorkspaceStore`.
 

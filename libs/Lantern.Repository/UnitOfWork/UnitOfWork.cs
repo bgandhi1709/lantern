@@ -1,85 +1,83 @@
-using Azure;
-using Azure.Data.Tables;
+using System.Linq.Expressions;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace Lantern.Repository.UnitOfWork;
 
-// createTable is for Azurite only; in Azure the Bicep owns the tables.
-internal sealed class UnitOfWork<TEntity>(TableClient table, bool createTable) : IUnitOfWork<TEntity>
-    where TEntity : class, ITableEntity, new()
+internal sealed class UnitOfWork<TEntity>(LanternContext context) : IUnitOfWork<TEntity>
+    where TEntity : class
 {
-    public async Task<TEntity> SingleOrNullAsync(string partitionKey, string rowKey, CancellationToken cancellationToken)
-    {
-        // A query, not GetEntityIfExists: that reads a missing table as "no row", and a missing table must stop the
-        // request rather than read as, say, "not registered".
-        var found = await QueryAsync(
-            TableClient.CreateQueryFilter($"PartitionKey eq {partitionKey} and RowKey eq {rowKey}"),
-            cancellationToken
-        );
+    private const int DuplicateKey = 2627;
 
-        return found.Count == 0 ? null : found[0];
+    private const int DuplicateIndexKey = 2601;
+
+    public IQueryable<TEntity> EmptyQueryable => context.Set<TEntity>().AsNoTracking();
+
+    public IQueryable<TEntity> Locked(FormattableString sql) => context.Set<TEntity>().FromSql(sql).AsNoTracking();
+
+    public async Task AddAsync(TEntity entity, CancellationToken cancellationToken) => await AddAsync([entity], cancellationToken);
+
+    public async Task AddAsync(IReadOnlyCollection<TEntity> entities, CancellationToken cancellationToken)
+    {
+        try
+        {
+            context.Set<TEntity>().AddRange(entities);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            context.ChangeTracker.Clear();
+        }
     }
 
-    public Task<IReadOnlyList<TEntity>> PartitionAsync(
-        string partitionKey,
-        string rowKeyPrefix,
+    public async Task<bool> TryAddAsync(TEntity entity, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await AddAsync(entity, cancellationToken);
+
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: DuplicateKey or DuplicateIndexKey })
+        {
+            return false;
+        }
+    }
+
+    public async Task UpdateAsync(TEntity entity, CancellationToken cancellationToken)
+    {
+        try
+        {
+            context.Set<TEntity>().Update(entity);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            context.ChangeTracker.Clear();
+        }
+    }
+
+    public Task<int> UpdateAsync(IQueryable<TEntity> rows, Action<UpdateSettersBuilder<TEntity>> setters, CancellationToken cancellationToken) =>
+        rows.ExecuteUpdateAsync(setters, cancellationToken);
+
+    public async Task<bool> LockAsync<TProperty>(
+        IQueryable<TEntity> rows,
+        Expression<Func<TEntity, TProperty>> anyNonKeyColumn,
         CancellationToken cancellationToken
-    )
+    ) =>
+        context.Database.CurrentTransaction is null
+            ? throw new InvalidOperationException("A row lock lasts only as long as a transaction; call LockAsync inside TransactionAsync.")
+            : await rows.ExecuteUpdateAsync(row => row.SetProperty(anyNonKeyColumn, anyNonKeyColumn), cancellationToken) > 0;
+
+    public Task<int> RemoveAsync(IQueryable<TEntity> rows, CancellationToken cancellationToken) => rows.ExecuteDeleteAsync(cancellationToken);
+
+    public async Task TransactionAsync(Func<Task> work, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrEmpty(rowKeyPrefix);
+        ArgumentNullException.ThrowIfNull(work);
 
-        var upperBound = rowKeyPrefix[..^1] + (char)(rowKeyPrefix[^1] + 1);
-
-        return QueryAsync(
-            TableClient.CreateQueryFilter(
-                $"PartitionKey eq {partitionKey} and RowKey ge {rowKeyPrefix} and RowKey lt {upperBound}"
-            ),
-            cancellationToken
-        );
-    }
-
-    public async Task<IReadOnlyList<TEntity>> QueryAsync(string filter, CancellationToken cancellationToken)
-    {
-        await EnsureTableAsync(cancellationToken);
-
-        var found = new List<TEntity>();
-        await foreach (var entity in table.QueryAsync<TEntity>(filter, cancellationToken: cancellationToken))
-        {
-            found.Add(entity);
-        }
-
-        return found;
-    }
-
-    public async Task AddAsync(TEntity entity, CancellationToken cancellationToken)
-    {
-        await EnsureTableAsync(cancellationToken);
-        await table.AddEntityAsync(entity, cancellationToken);
-    }
-
-    public async Task UpdateAsync(ITableEntity entity, ETag ifMatch, TableUpdateMode mode, CancellationToken cancellationToken)
-    {
-        await EnsureTableAsync(cancellationToken);
-        await table.UpdateEntityAsync(entity, ifMatch, mode, cancellationToken);
-    }
-
-    public async Task DeleteAsync(string partitionKey, string rowKey, CancellationToken cancellationToken)
-    {
-        await EnsureTableAsync(cancellationToken);
-        await table.DeleteEntityAsync(partitionKey, rowKey, ETag.All, cancellationToken);
-    }
-
-    public async Task SubmitAsync(IEnumerable<TableTransactionAction> actions, CancellationToken cancellationToken)
-    {
-        await EnsureTableAsync(cancellationToken);
-        await table.SubmitTransactionAsync(actions, cancellationToken);
-    }
-
-    // Idempotent every time: no flag to race on.
-    private async Task EnsureTableAsync(CancellationToken cancellationToken)
-    {
-        if (createTable)
-        {
-            await table.CreateIfNotExistsAsync(cancellationToken);
-        }
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await work();
+        await transaction.CommitAsync(cancellationToken);
     }
 }

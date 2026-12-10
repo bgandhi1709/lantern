@@ -1,7 +1,9 @@
 namespace Lantern.Repository.Entities;
 
-internal sealed class AttemptEntity : TableEntityBase
+internal sealed class ChapterAttemptEntity : IFamilyEntity
 {
+    public Guid FamilyId { get; set; }
+
     public Guid ChildId { get; set; }
 
     public int ClassLevel { get; set; }
@@ -15,10 +17,6 @@ internal sealed class AttemptEntity : TableEntityBase
     public DateTimeOffset PlannedAt { get; set; }
 
     public int ConceptCount { get; set; }
-
-    public int ConceptsDone { get; set; }
-
-    public string DoneConcepts { get; set; } = "{}";
 
     public string ContentVersion { get; set; }
 }

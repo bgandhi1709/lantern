@@ -11,7 +11,7 @@ sequenceDiagram
     participant A as App (Expo, RN)
     participant API as Lantern.Api (ASP.NET, Container App)
     participant ACS as Azure Communication Services Email
-    participant T as Table storage
+    participant T as Azure SQL
     participant MQ as CloudAMQP (exchange lantern.actions)
     participant F as Lantern.Functions (RabbitMQTrigger)
     participant B as Blob storage
@@ -60,9 +60,9 @@ sequenceDiagram
     P->>A: tap Delete child
     A->>API: DELETE /v1/family/children/{childId}<br/>header Lantern-Code-Proof: proof
     API->>API: verify proof signature, exp, sub == caller, operation == delete-child and target == childId<br/>fail: 403 proof-required
-    API->>T: ChildService.RemoveAsync: single read in Family partition (404 child-not-found if another Family's, or unknown)
+    API->>T: ChildService.RemoveAsync: single read through the Family filter (404 child-not-found if another Family's, or unknown)
     API->>T: IActionLedger.RecordAsync(RemoveWorkspace, id familyId_childId)<br/>commit point, a repeat is the same row
-    API->>T: ChildRepository.MarkDeletingAsync: Status = Deleting (merge, ETag.All)
+    API->>T: ChildRepository.MarkDeletingAsync: Status = Deleting (one UPDATE)
     API->>MQ: IActionPublisher.SendAsync, key remove-workspace<br/>failure only logged, PendingActionResender retries
     API-->>A: 202 Accepted
     A->>A: write activeChildId = next Child, Home shows the other Child
@@ -73,8 +73,7 @@ sequenceDiagram
     MQ->>F: queue Actions:RemoveWorkspaceQueue (KEDA rabbitmq rule scales from zero)
     F->>T: ActionFunction.ExecuteAsync: ledger IsPending? no: skip
     F->>B: IWorkspaceStore.RemoveAsync(familyId, childId)
-    F->>T: IProgressRepository.RemoveChildAsync (chapter, attempt, check rows)
-    F->>T: IChildRepository.RemoveAsync (the Child row)
+    F->>T: IChildRepository.RemoveAsync (the Child row; its Attempts, Concepts done and Checks go with it by cascade)
     F->>T: ledger CompleteAsync
     end
 
@@ -136,6 +135,6 @@ flowchart TD
 | One-time code | Only in the email | Until the challenge expires (5 minutes) |
 | Challenge | Phone memory | The screen's lifetime |
 | Proof | Phone memory | 5 minutes, replayable for the same Child (accepted, deleting twice is safe) |
-| Ledger row | Table storage `actions` | Until the Function completes it |
-| Child row | Table storage `families`, Status `Deleting` then removed | Until the Function removes it |
-| Workspace blobs, progress rows | Blob and Table storage | Until the Function removes them |
+| Ledger row | Azure SQL `action_ledger` | Until the Function completes it |
+| Child row | Azure SQL `child`, Status `Deleting` then removed | Until the Function removes it |
+| Workspace blobs, progress rows | Blob, and Azure SQL by cascade | Until the Function removes them |

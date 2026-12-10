@@ -2,6 +2,7 @@
   <Folder Name="/apps/">
     <Project Path="apps/lantern-api/Lantern.Api/Lantern.Api.csproj" />
     <Project Path="apps/lantern-api/Lantern.Functions/Lantern.Functions.csproj" />
+    <Project Path="apps/lantern-api/Lantern.Migrator/Lantern.Migrator.csproj" />
   </Folder>
   <Folder Name="/libs/">
     <Project Path="libs/Lantern.Base/Lantern.Base.csproj" />

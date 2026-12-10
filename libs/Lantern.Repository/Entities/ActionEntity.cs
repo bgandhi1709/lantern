@@ -1,7 +1,11 @@
 namespace Lantern.Repository.Entities;
 
-internal sealed class ActionEntity : TableEntityBase
+internal sealed class ActionEntity
 {
+    public string ActionType { get; set; }
+
+    public string ActionId { get; set; }
+
     public string Payload { get; set; }
 
     public string TraceParent { get; set; }
@@ -11,6 +15,4 @@ internal sealed class ActionEntity : TableEntityBase
     public DateTimeOffset LastSentAt { get; set; }
 
     public DateTimeOffset? ConfirmedAt { get; set; }
-
-    public string DoneBy { get; set; } = string.Empty;
 }

@@ -8,11 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Lantern.Functions.Tests;
 
 [Collection(FunctionsCollection.Name)]
-public sealed class ProgressSweepTests(AzuriteFixture azurite) : IDisposable
+public sealed class ProgressSweepTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
     private static readonly DateTimeOffset Day = new(2026, 10, 1, 16, 5, 40, TimeSpan.Zero);
 
-    private readonly FunctionsHost host = new(azurite.ConnectionString);
+    private readonly FunctionsHost host = new(azurite.ConnectionString, sql.ConnectionString);
 
     [Fact]
     public async Task DeletingAChild_RemovesItsProgressInEveryClass_AndNothingOfItsSiblingOrAnotherFamily()

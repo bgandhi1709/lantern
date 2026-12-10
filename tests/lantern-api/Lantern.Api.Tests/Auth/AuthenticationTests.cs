@@ -9,9 +9,9 @@ namespace Lantern.Api.Tests.Auth;
 
 [Collection(ApiCollection.Name)]
 // GET /v1/me is the probe: 404 means signed in but not registered, 401 means the token was refused.
-public sealed class AuthenticationTests(AzuriteFixture azurite) : IDisposable
+public sealed class AuthenticationTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString);
 
     [Fact]
     public async Task Me_WithoutToken_Returns401()

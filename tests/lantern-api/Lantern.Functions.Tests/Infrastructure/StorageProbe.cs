@@ -1,23 +1,16 @@
-using Azure.Data.Tables;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
-using Lantern.Repository;
+using Lantern.Repository.Entities;
 
 namespace Lantern.Functions.Tests.Infrastructure;
 
-internal sealed class StorageProbe(AzuriteFixture azurite)
+internal sealed class StorageProbe(AzuriteFixture azurite, SqlFixture sql)
 {
-    public RowKeyService Keys { get; } = new();
+    private readonly SqlProbe rows = new(sql.ConnectionString);
 
     public BlobContainerClient Blobs => azurite.CreateBlobClient().GetBlobContainerClient(TestSettings.WorkspaceContainer);
-
-    public TableClient Families => azurite.CreateClient().GetTableClient("families");
-
-    public TableClient Parents => azurite.CreateClient().GetTableClient("parents");
-
-    public TableClient Actions => azurite.CreateClient().GetTableClient("actions");
 
     public async Task<List<string>> BlobNamesAsync(string prefix)
     {
@@ -36,29 +29,58 @@ internal sealed class StorageProbe(AzuriteFixture azurite)
         return names;
     }
 
-    public static string DoneBy(TableEntity row) => row.GetString("DoneBy");
+    public async Task<List<ActionEntity>> PendingLedgerAsync(ActionType type, string id) => await PendingAsync(await LedgerAsync(type, id));
 
-    public static bool IsUnfinished(TableEntity row) => string.IsNullOrEmpty(DoneBy(row));
+    public async Task<string> DoneByAsync(ActionType type, string id)
+    {
+        var actionType = type.ToString();
+        var done = await rows.RowsAsync<ActionDoneEntity>(row => row.ActionType == actionType && row.ActionId == id);
 
-    public async Task<List<TableEntity>> PendingLedgerAsync(ActionType type, string rowKey) =>
-        [.. (await LedgerRowsAsync(type, rowKey)).Where(IsUnfinished)];
+        return string.Join(',', done.Select(row => row.Subscriber).Order());
+    }
 
-    public async Task<string> DoneByAsync(ActionType type, string rowKey) => DoneBy((await LedgerRowsAsync(type, rowKey)).Single());
+    public async Task<List<ActionEntity>> RemoveWorkspaceLedgerAsync(Guid familyId)
+    {
+        var prefix = $"{familyId:N}_";
 
-    private async Task<List<TableEntity>> LedgerRowsAsync(ActionType type, string rowKey) =>
-        await Actions.QueryAsync<TableEntity>(row => row.PartitionKey == type.ToString() && row.RowKey == rowKey).ToListAsync();
+        return await rows.RowsAsync<ActionEntity>(row => row.ActionType == nameof(ActionType.RemoveWorkspace) && row.ActionId.StartsWith(prefix));
+    }
 
-    public async Task<List<TableEntity>> RemoveWorkspaceLedgerAsync(Guid familyId) =>
-        await Actions
-            .QueryAsync<TableEntity>(row => row.PartitionKey == nameof(ActionType.RemoveWorkspace) && row.RowKey.CompareTo($"{familyId:N}_") >= 0 && row.RowKey.CompareTo($"{familyId:N}`") < 0)
-            .ToListAsync();
+    public async Task<List<ActionEntity>> PendingRemoveWorkspaceLedgerAsync(Guid familyId) => await PendingAsync(await RemoveWorkspaceLedgerAsync(familyId));
 
-    public async Task<List<TableEntity>> PendingRemoveWorkspaceLedgerAsync(Guid familyId) =>
-        [.. (await RemoveWorkspaceLedgerAsync(familyId)).Where(IsUnfinished)];
+    public async Task<List<object>> FamilyRowsAsync(Guid familyId) =>
+        [
+            .. await rows.RowsAsync<FamilyEntity>(row => row.FamilyId == familyId),
+            .. await rows.RowsAsync<ChildEntity>(row => row.FamilyId == familyId),
+            .. await rows.RowsAsync<ChapterAttemptEntity>(row => row.FamilyId == familyId),
+        ];
 
-    public async Task<List<TableEntity>> FamilyRowsAsync(Guid familyId) =>
-        await Families.QueryAsync<TableEntity>(row => row.PartitionKey == familyId.ToString()).ToListAsync();
+    public async Task<List<ParentEntity>> ProfilesAsync(Guid familyId) => await rows.RowsAsync<ParentEntity>(row => row.FamilyId == familyId);
 
-    public async Task<List<TableEntity>> ProfilesAsync(Guid familyId) =>
-        await Parents.QueryAsync<TableEntity>(row => row.GetGuid("FamilyId") == familyId).ToListAsync();
+    public async Task<ChildEntity> ChildRowAsync(Guid familyId, Guid childId) =>
+        (await rows.RowsAsync<ChildEntity>(row => row.FamilyId == familyId && row.ChildId == childId)).SingleOrDefault();
+
+    public Task DeleteChildRowAsync(Guid familyId, Guid childId) =>
+        rows.ExecuteAsync($"DELETE FROM child WHERE family_id = {familyId} AND child_id = {childId}");
+
+    private async Task<List<ActionEntity>> LedgerAsync(ActionType type, string id)
+    {
+        var actionType = type.ToString();
+
+        return await rows.RowsAsync<ActionEntity>(row => row.ActionType == actionType && row.ActionId == id);
+    }
+
+    private async Task<List<ActionEntity>> PendingAsync(List<ActionEntity> ledger)
+    {
+        var pending = new List<ActionEntity>();
+        foreach (var row in ledger)
+        {
+            if ((await DoneByAsync(Enum.Parse<ActionType>(row.ActionType), row.ActionId)).Length == 0)
+            {
+                pending.Add(row);
+            }
+        }
+
+        return pending;
+    }
 }
