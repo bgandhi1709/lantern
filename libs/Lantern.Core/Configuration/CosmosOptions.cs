@@ -16,4 +16,10 @@ public sealed class CosmosOptions
 
     [Required]
     public string ContentContainer { get; set; } = string.Empty;
+
+    [Range(1, 1440)]
+    public int ContentKeptMinutes { get; set; }
+
+    [Range(1, 100_000)]
+    public int ContentKeptEntries { get; set; }
 }

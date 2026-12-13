@@ -17,7 +17,7 @@ internal sealed class DevelopmentSeeder(
     IFamilyRepository families,
     ICryptoService crypto,
     IUnitOfWork<ParentEntity> parents,
-    IOptions<CatalogOptions> catalog,
+    IOptions<StorageOptions> storage,
     BlobServiceClient blobs,
     CosmosClient cosmos,
     IOptions<CosmosOptions> cosmosOptions,
@@ -35,10 +35,10 @@ internal sealed class DevelopmentSeeder(
         // deploy/local/load-uat-masters.sh puts the real masters in Azurite and turns this off, so they are not overwritten.
         if (configuration.GetValue("Local:SeedBoardMasters", true))
         {
-            await LocalBoardMasters.SeedAsync(blobs, catalog.Value, cancellationToken);
+            await LocalBoardMasters.SeedAsync(blobs, storage.Value, cancellationToken);
         }
 
-        await LocalBoardContent.LoadAsync(blobs, catalog.Value, cosmos, cosmosOptions.Value, layout, cancellationToken);
+        await LocalBoardContent.LoadAsync(blobs, storage.Value, cosmos, cosmosOptions.Value, layout, cancellationToken);
 
         var first = await families.FindParentAsync(ParentOneUid, cancellationToken) ?? await RegisterFirstAsync(cancellationToken);
 

@@ -1,6 +1,7 @@
 using Asp.Versioning;
 using Lantern.Api.Configuration;
 using Lantern.Api.Models;
+using Lantern.Base.Interactors;
 using Lantern.Base.Services;
 using Lantern.Core.Models;
 using MapsterMapper;
@@ -13,7 +14,7 @@ namespace Lantern.Api.Controllers.V1;
 [Authorize]
 [ApiVersion("1.0")]
 [Route("v1")]
-public sealed class FamilyController(IFamilyService families, IMapper mapper)
+public sealed class FamilyController(IFamilyService families, IEraseFamilyInteractor erasure, IMapper mapper)
     : ResourceControllerBase<FamilyModel, Family>(families, mapper)
 {
     [HttpPost("register")]
@@ -39,7 +40,7 @@ public sealed class FamilyController(IFamilyService families, IMapper mapper)
         CancellationToken cancellationToken
     )
     {
-        await families.EraseAsync(proof, cancellationToken);
+        await erasure.EraseAsync(proof, cancellationToken);
 
         return NoContent();
     }

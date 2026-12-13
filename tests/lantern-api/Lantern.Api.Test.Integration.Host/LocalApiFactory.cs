@@ -24,7 +24,6 @@ internal sealed class LocalApiFactory(string contentRoot) : WebApplicationFactor
         builder.UseContentRoot(contentRoot);
         builder.ConfigureTestServices(services =>
         {
-            services.AddOptions<CatalogOptions>().BindConfiguration(CatalogOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
             services.AddScoped<DevelopmentSeeder>();
             services.AddScoped<SampleProgress>();
             services.AddTransient<IStartupFilter, SeedProgressEndpoint>();

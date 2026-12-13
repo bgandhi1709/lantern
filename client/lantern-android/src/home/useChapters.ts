@@ -3,12 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Board } from '../registration';
 import { useDebouncedValue } from '../shared/paging/useDebouncedValue';
 import { usePagedList } from '../shared/paging/usePagedList';
-import { getParent } from '../shared/session';
-import { readFamilyKey, writeValue } from '../shared/storage';
+import { writeValue } from '../shared/storage';
 import { fetchChaptersPage } from './chaptersApi';
 import { fetchSubjects } from './homeApi';
 import type { Subject } from './homeApi';
-import { fetchUnlockedFamily } from './unlockedFamily';
+import { fetchSignedInFamily } from './unlockedFamily';
 import type { HomeChild } from './useHome';
 
 const SEARCH_DELAY_MS = 300;
@@ -37,9 +36,7 @@ export function useChapters(initialChildId: string, initialSubjectId: string) {
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      const familyKey = await readFamilyKey(getParent().uid);
-      if (!familyKey) throw new Error('This phone does not hold the Family key.');
-      const family = await fetchUnlockedFamily(familyKey);
+      const family = await fetchSignedInFamily();
       if (cancelled) return;
       setBoard(family.board);
       setChildren(family.children);

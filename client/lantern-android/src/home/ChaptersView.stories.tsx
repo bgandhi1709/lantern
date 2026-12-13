@@ -41,7 +41,7 @@ const meta = {
     onAddChild: fn(),
     onSelectSubject: fn(),
     onChangeQuery: fn(),
-    onAction: fn(),
+    onOpenPlan: fn(),
     onOpenHistory: fn(),
     onLoadMore: fn(),
     onRetryMore: fn(),

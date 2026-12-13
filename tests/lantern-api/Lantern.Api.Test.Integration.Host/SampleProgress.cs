@@ -1,3 +1,4 @@
+using Lantern.Core.Configuration;
 using Azure;
 using Azure.Storage.Blobs;
 using Lantern.Core.Constants;
@@ -17,7 +18,7 @@ internal sealed class SampleProgress(
     IUnitOfWork<ChildEntity> children,
     IUnitOfWork<ChapterAttemptEntity> attempts,
     BlobServiceClient blobs,
-    IOptions<CatalogOptions> catalog,
+    IOptions<StorageOptions> storage,
     ContentLayout layout,
     IJsonService json,
     IProgressRepository progress,
@@ -50,7 +51,7 @@ internal sealed class SampleProgress(
         ClassManifest manifest;
         try
         {
-            manifest = await content.ClassAsync(family.Board, classLevel, cancellationToken);
+            manifest = await content.ClassAsync(familyId, family.Board, classLevel, cancellationToken);
         }
         catch (LanternException ex) when (ex.Code == LanternErrorCode.ContentNotReady)
         {
@@ -111,7 +112,7 @@ internal sealed class SampleProgress(
     private async Task<IReadOnlyList<RefinedConcept>> ConceptsAsync(BoardType board, Chapter chapter, CancellationToken cancellationToken)
     {
         var path = layout.RefinedFolder(chapter.BookId) + chapter.ChapterId + layout.FileExtension;
-        var master = board == BoardType.Ssc ? catalog.Value.SscContainer : catalog.Value.NcertContainer;
+        var master = board == BoardType.Ssc ? storage.Value.SscContainer : storage.Value.NcertContainer;
         try
         {
             var blob = await blobs.GetBlobContainerClient(master).GetBlobClient(path).DownloadContentAsync(cancellationToken);

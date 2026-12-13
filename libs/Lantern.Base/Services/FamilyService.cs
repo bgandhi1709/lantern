@@ -113,7 +113,7 @@ internal sealed class FamilyService(
 
     // The ledger row is the commit point; removing the profiles locks every Parent out without a status check on
     // each request.
-    public async Task EraseAsync(string proof, CancellationToken cancellationToken)
+    public async Task<Guid> EraseAsync(string proof, CancellationToken cancellationToken)
     {
         codes.RequireProof(proof, EraseOperation, string.Empty);
 
@@ -123,5 +123,7 @@ internal sealed class FamilyService(
         await Families.RemoveParentsAsync(familyId, cancellationToken);
         await actions.SendAsync(message, cancellationToken);
         BaseLog.FamilyDeleteRequested(logger, familyId);
+
+        return familyId;
     }
 }

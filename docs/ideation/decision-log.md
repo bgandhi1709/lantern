@@ -670,3 +670,47 @@ The schema is lean. There is no `plan` table, since a Plan lives in Cosmos DB. `
 Wake from pause fails fast with no retry. The release prints the first connection's time, and a wait over 5 seconds must be raised before anything depends on it. The ledger does not yet join the business transaction, which is left for later. Erasing a Family still removes the Parents first, then clears the wrapped key, then deletes the Family row. The Blob sweep follows, and the ledger drives any retry.
 
 The code review on PR #222 found three places that missed the stories' idempotency rules, now fixed. The same Child id sent at once twice gave one 409 `family-changed`; it now gives 200 with the stored Child, and `family-changed` is removed (#212). An earlier Plan id sent after a newer Plan started a third Attempt, and a Check sent again after a new Attempt counted twice. Both are now looked up across the Chapter's Attempts, with unique keys on the Plan id and the Check id (#214). An unplanned Chapter and a Concept past the Plan's count are now the codes `chapter-not-planned` and `concepts-all-done`, not server errors. ADR-0008 is amended (#217), and ADR-0021 records the open firewall and the default pool. The wake time is measured on the first UAT release and goes in the PR.
+
+### D141. The Plan screen is read-only; the API streams Concept media with no-store; any `*Store` may hold a Blob client; Open Plan on every Chapter (issue #225)
+
+The first slice of Plan mode shows a pre-built Plan exactly as Cosmos DB holds it, and changes nothing. Opening a Plan starts no Attempt and no Concept is marked taught; those come in later stories of the milestone. The Check pool is never sent to the phone, because the Check must stay unseen.
+
+The API joins the `plan:` document to the refined Chapter in the `chapter:` document, so a Concept carries its name and summary and each Recall id becomes its question, answer and the optional Try at home. A Plan that names a Concept or question the refined Chapter lacks is a server error, not a gap on screen. A Chapter with no Plan is 404 `plan-not-found`.
+
+Video and poster go through the API (`/concepts/{id}/video` and `/poster`), not a SAS link, so the Family check stays on every request and no URL leaks a way in. The blob path is built from the Plan's own ids, never from the request. Range requests are served, so the player can seek, and `Cache-Control: no-store` keeps the media off shared caches. The phone plays it with `expo-video` (MIT, no dependencies, no new advisory), sending the token in a header, with caching off. A failed poster or video falls back to the Concept's text.
+
+`BoardMediaStore` is the second Blob holder, so the architecture rule now allows any class whose name ends in `Store`. The Board containers are named by `Storage:NcertContainer` and `Storage:SscContainer`, which replace the test host's own `Catalog` settings.
+
+Every Chapter card's button reads Open Plan, whatever the Chapter's state, until Attempt and Check exist. Picking another Child on the Plan screen goes back to Chapters, which switches to that Child there.
+
+### D142. A Concept reads as pages; its video loops on its own and is cached on the phone; the poster is sent as a list (issue #225; amends D141)
+
+The founder tried the read-only Plan on UAT and found the accordion hard for a mother to read. The Plan screen is now a plain list of Concepts. A Concept opens full screen as pages, like the earlier Lesson board: a first page with the video, Summary, For you and Watch out, then one page each for Explain it, How the book shows it, Do it together and Quick check, and a last page with Recall. Back and Next turn the pages. The last page offers Next Concept, or Back to the Plan on the last Concept. Nothing is marked taught.
+
+The Plan videos are 28-second slideshows of four stills with no sound, so a play button looked broken. The video now sits at the top of the first page, starts on its own, loops and is muted, with no controls. The poster shows until the first frame plays, stays if the video fails, and is all that shows when the phone asks for reduced motion.
+
+With caching off, the player threw away what it had played, so every loop fetched the file again: about 4 requests and 100 KB every 28 seconds, each with the sign-in and Family checks. That reverses D141's "no cache on the phone" for the video. `expo-video`'s own cache is on, capped at 100 MB (about 800 videos) and emptied least recently used first. It holds book content shared by every Family, nothing personal. It lives in the app's cache folder, where Android may clear it and uninstalling removes it. The API keeps `Cache-Control: no-store`, so no shared cache on the way keeps a copy.
+
+React Native 0.86's Android `Image` sends request headers only when `source` is a list, so the poster is passed as a one-item list. Passed as a single object, it went out without the token and came back 401.
+
+### D143. The API keeps content per Family, capped; the phone loads a Plan once and fetches its videos on entry (issue #225; narrows D82)
+
+Diagnostics on UAT showed the content reads repeating. Every Plan, video and poster request read the class document and both Plan documents from Cosmos DB again, and opening each Concept loaded the whole Plan again.
+
+The founder chose a cache per Family rather than one for the whole process. Each Family's content stays its own, so nothing can be served across Families, and it is the base for custom Plans: a Parent can reopen the same Plan without generating it again. `ContentRepository` keeps each Class manifest and joined Plan it finds under the Family's key in a dedicated `MemoryCache`. The shared `IMemoryCache` is left without a size limit. The cache has three limits:
+
+- **Per Family and Class:** a Family keeps at most half of its Class's Chapters (`FamilyCache`, most recently opened first). Opening one more drops the Chapter opened longest ago.
+- **Unused content:** an entry is dropped after 30 minutes without use by its Family (`Cosmos:ContentKeptMinutes`).
+- **Whole cache:** the cache holds at most 2,000 entries, so it can never take the API's memory (`Cosmos:ContentKeptEntries`).
+
+The keep time and the whole-cache cap are tuning values, so they are settings written once in the Bicep parameters (D36). Half a Class's Chapters is a product rule, so it stays in code.
+
+Erasing a Family clears its entries at once. A service may not inject another model's repository, so the erase is the first interactor, `EraseFamilyInteractor`: the Family service erases and returns the Family id, then the Subject service, which owns the content reads, forgets that Family. With more than one replica the clear reaches only the replica that served the erase; the others drop the entries within the keep time, which is safe because the cache holds only the shared Board content and nobody can read it once the Parents are removed. Content not found is not kept, and a missing Plan or file is a `plan-not-found` or `media-not-found` error rather than a null, so a Plan loaded later shows at once. The media is streamed from Blob storage, with range requests, rather than read into memory first. D82's keep-for-the-process rule no longer applies to content.
+
+EF Core has no result cache of its own, and Cosmos DB's integrated cache needs a paid dedicated gateway, so the framework's `MemoryCache` is the built-in choice. The Cosmos DB reads stay as Microsoft recommends: one client, point reads by id and partition key, the stream API.
+
+On the phone, `planKeeper` loads a Chapter's Plan once and keeps the five used most recently in memory, cleared when the Family is deleted, so Concept pages, Next Concept and Back make no API call. Nothing is written to storage. Video stays on its own endpoint because it is the heavy file. Entering a Plan fetches the Concepts' videos one at a time into `expo-video`'s cache (D142) with a hidden player that is released once the file is buffered, so a Concept's video plays from the phone. It fetches nothing when the phone asks for reduced motion, and stops when the Parent leaves the Plan.
+
+### D144. The content layout names live in one JSON file shipped with the code, not in settings (issue #225; keeps D36)
+
+The names `ContentLayout` holds (the Board master folders, the `class:`, `chapter:` and `plan:` document prefixes, the class manifest schema id, the `plans/` folder and the video and poster file names and types) move from literals in the class to `libs/Lantern.Core/Storage/content-layout.json`. The file is embedded in `Lantern.Core` and read once at startup through `IJsonService`; every name is required and none may be empty, so a missing or blank one stops the API and Functions from starting instead of reading the wrong path. The names stay out of appsettings and the bicepparam: they are a contract with the content already in the Board containers and in Cosmos DB, the same in every environment, so D36's rule that only environment values are settings still holds. Changing a name is a code change, released with the content that uses it. The tests that pin the real names keep writing them as literals.

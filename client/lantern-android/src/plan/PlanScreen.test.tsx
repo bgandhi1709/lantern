@@ -1,0 +1,161 @@
+import '@testing-library/react-native/matchers';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+
+import { AccessibilityInfo } from 'react-native';
+
+import { api, ApiError } from '../shared/api';
+import { clearAll, readValue } from '../shared/storage';
+import { createVideoPlayer } from '../test/fakeExpoVideo';
+import { AARYA, ROHAN, answerLikeTheApi, registerFamilyOnThisPhone } from '../test/fakeFamily';
+import { fakeRestoredSession } from '../test/fakeFirebaseAuth';
+import { LessonScreen } from './LessonScreen';
+import { forgetPlans } from './planKeeper';
+import { PlanScreen } from './PlanScreen';
+
+jest.mock('../shared/api', () => jest.requireActual('../test/fakeApiModule'));
+
+const get = api.get as jest.Mock;
+const onBack = jest.fn();
+const onOpenConcept = jest.fn();
+
+async function openPlan(answerPlan?: () => unknown) {
+  answerLikeTheApi(get, await registerFamilyOnThisPhone());
+  if (answerPlan) {
+    const real = get.getMockImplementation();
+    get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) =>
+      path.endsWith('/plan') ? Promise.resolve().then(answerPlan) : real?.(path, schema),
+    );
+  }
+  fakeRestoredSession();
+  const user = userEvent.setup();
+  await render(
+    <PlanScreen
+      childId={AARYA}
+      chapterId="zzbk101"
+      onBack={onBack}
+      onOpenConcept={onOpenConcept}
+    />,
+  );
+  return { user };
+}
+
+const planCalls = () => get.mock.calls.filter(([path]: [string]) => path.endsWith('/plan')).length;
+
+const conceptRow = (name: RegExp) => screen.getByRole('button', { name });
+
+beforeEach(async () => {
+  await clearAll();
+  forgetPlans();
+  get.mockReset();
+  onBack.mockReset();
+  onOpenConcept.mockReset();
+  createVideoPlayer.mockClear();
+});
+
+describe('Plan', () => {
+  it('shows the Chapter and its Concepts in the Plan’s order', async () => {
+    await openPlan();
+
+    expect(await screen.findByText('Sharing Fairly')).toBeOnTheScreen();
+    expect(screen.getByText('Mathematics · Class 6')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Making equal groups and noticing what is left over.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('3 Concepts')).toBeOnTheScreen();
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Concept \d/ })
+        .map((row) => row.props.accessibilityLabel),
+    ).toEqual(['Concept 1, Equal shares', 'Concept 2, Leftovers', 'Concept 3, Sharing in rows']);
+    expect(get).toHaveBeenCalledWith(
+      `/v1/children/${AARYA}/chapters/zzbk101/plan`,
+      expect.anything(),
+    );
+  });
+
+  it('opens the tapped Concept', async () => {
+    const { user } = await openPlan();
+    await screen.findByText('Sharing Fairly');
+
+    await user.press(conceptRow(/^Concept 2, Leftovers/));
+
+    expect(onOpenConcept).toHaveBeenCalledWith('zzbk101-c2');
+  });
+
+  it('loads the Plan once: opening a Concept after it asks the API for nothing more', async () => {
+    await openPlan();
+    await screen.findByText('Sharing Fairly');
+
+    await render(
+      <LessonScreen childId={AARYA} chapterId="zzbk101" conceptId="zzbk101-c2" onClose={onBack} />,
+    );
+
+    expect(screen.getByText('Before you start')).toBeOnTheScreen();
+    expect(planCalls()).toBe(1);
+  });
+
+  it('starts fetching the Concepts’ videos into the cache when the Plan opens, one at a time', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    await openPlan();
+    await screen.findByText('Sharing Fairly');
+
+    await waitFor(() => expect(createVideoPlayer).toHaveBeenCalledTimes(2));
+    expect(
+      createVideoPlayer.mock.calls.map(([source]) => [
+        source.uri.split('/').at(-2),
+        source.useCaching,
+      ]),
+    ).toEqual([
+      ['zzbk101-c1', true],
+      ['zzbk101-c3', true],
+    ]);
+    expect(createVideoPlayer.mock.calls[0][0].headers).toEqual({
+      Authorization: 'Bearer test-token',
+    });
+    await waitFor(() =>
+      createVideoPlayer.mock.results.forEach(({ value }) =>
+        expect(value.release).toHaveBeenCalled(),
+      ),
+    );
+  });
+
+  it('fetches no videos when the phone asks for reduced motion', async () => {
+    await openPlan();
+    await screen.findByText('Sharing Fairly');
+
+    expect(createVideoPlayer).not.toHaveBeenCalled();
+  });
+
+  it('says so when the Chapter has no Plan', async () => {
+    await openPlan(() => {
+      throw new ApiError('plan-not-found', 404);
+    });
+
+    expect(await screen.findByText('This Chapter has no Plan yet.')).toBeOnTheScreen();
+  });
+
+  it('offers Try again when the Plan cannot load, and loads it again', async () => {
+    let fail = true;
+    const { user } = await openPlan(() => {
+      if (fail) throw new ApiError('network', null);
+      return { chapterId: 'zzbk101' };
+    });
+    expect(await screen.findByText("Can't load the Plan")).toBeOnTheScreen();
+
+    fail = false;
+    answerLikeTheApi(get, await registerFamilyOnThisPhone());
+    await user.press(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Sharing Fairly')).toBeOnTheScreen();
+  });
+
+  it('goes back to the Chapters for another Child picked in the switcher', async () => {
+    const { user } = await openPlan();
+    await user.press(await screen.findByRole('button', { name: 'Switch child, now Aarya' }));
+
+    await user.press(await screen.findByRole('button', { name: 'Rohan, Class 3' }));
+
+    await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+    expect(await readValue('activeChildId')).toBe(ROHAN);
+  });
+});

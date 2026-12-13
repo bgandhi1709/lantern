@@ -16,7 +16,7 @@ internal static class LocalBoardContent
     private static readonly TimeSpan EmulatorStartTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan EmulatorPollInterval = TimeSpan.FromSeconds(1);
 
-    public static async Task LoadAsync(BlobServiceClient blobs, CatalogOptions catalog, CosmosClient cosmos, CosmosOptions options, ContentLayout layout, CancellationToken cancellationToken)
+    public static async Task LoadAsync(BlobServiceClient blobs, StorageOptions catalog, CosmosClient cosmos, CosmosOptions options, ContentLayout layout, CancellationToken cancellationToken)
     {
         var content = await CreateContentAsync(cosmos, options, cancellationToken);
 
@@ -58,6 +58,11 @@ internal static class LocalBoardContent
                 continue;
             }
 
+            foreach (var chapter in manifest!["subjects"]!.AsArray().SelectMany(subject => subject!["chapters"]!.AsArray()))
+            {
+                await LoadChapterAsync(master, content, classKey, (string)chapter!["bookId"]!, (string)chapter["chapterId"]!, cancellationToken);
+            }
+
             var document = new JsonObject
             {
                 ["id"] = layout.ClassDocumentId(classKey),
@@ -66,9 +71,46 @@ internal static class LocalBoardContent
                 ["manifest"] = manifest,
                 ["release"] = "local",
             };
-            using var body = new MemoryStream(Encoding.UTF8.GetBytes(document.ToJsonString()));
-            using var response = await content.UpsertItemStreamAsync(body, new PartitionKey(classKey), cancellationToken: cancellationToken);
-            response.EnsureSuccessStatusCode();
+            await UpsertAsync(content, classKey, document, cancellationToken);
         }
+    }
+
+    private static async Task LoadChapterAsync(BlobContainerClient master, Container content, string classKey, string book, string chapter, CancellationToken cancellationToken)
+    {
+        var refined = await JsonOfAsync(master, $"refined/{book}/{chapter}.json", cancellationToken);
+        var summary = await JsonOfAsync(master, $"summaries/{book}/{chapter}.json", cancellationToken);
+        var plan = await JsonOfAsync(master, $"plans/{book}/{chapter}.plan.json", cancellationToken);
+
+        await UpsertAsync(content, classKey, Document($"chapter:{chapter}", "chapter", classKey, book, chapter, ("refined", refined), ("summary", summary)), cancellationToken);
+        await UpsertAsync(content, classKey, Document($"plan:{chapter}", "plan", classKey, book, chapter, ("plan", plan)), cancellationToken);
+    }
+
+    private static JsonObject Document(string id, string kind, string classKey, string book, string chapter, params (string Field, JsonNode Body)[] fields)
+    {
+        var document = new JsonObject
+        {
+            ["id"] = id,
+            ["kind"] = kind,
+            ["classKey"] = classKey,
+            ["book"] = book,
+            ["chapter"] = chapter,
+            ["release"] = "local",
+        };
+        foreach (var (field, body) in fields)
+        {
+            document[field] = body;
+        }
+
+        return document;
+    }
+
+    private static async Task<JsonNode> JsonOfAsync(BlobContainerClient master, string name, CancellationToken cancellationToken) =>
+        JsonNode.Parse((await master.GetBlobClient(name).DownloadContentAsync(cancellationToken)).Value.Content.ToString());
+
+    private static async Task UpsertAsync(Container content, string classKey, JsonObject document, CancellationToken cancellationToken)
+    {
+        using var body = new MemoryStream(Encoding.UTF8.GetBytes(document.ToJsonString()));
+        using var response = await content.UpsertItemStreamAsync(body, new PartitionKey(classKey), cancellationToken: cancellationToken);
+        response.EnsureSuccessStatusCode();
     }
 }

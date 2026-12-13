@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Board } from '../registration';
-import { getParent } from '../shared/session';
-import { readFamilyKey, readValue, writeValue } from '../shared/storage';
+import { readValue, writeValue } from '../shared/storage';
 import type { Subject } from './homeApi';
 import { subjectsPastRateLimit } from './subjectsPastRateLimit';
-import { fetchUnlockedFamily } from './unlockedFamily';
+import { FamilyKeyMissingError, fetchSignedInFamily } from './unlockedFamily';
 
 export type HomeChild = { id: string; name: string; classLevel: number };
 
@@ -38,13 +37,8 @@ export function useHome() {
     loadSubjectsRef.current = loadSubjects;
 
     const load = async () => {
-      const familyKey = await readFamilyKey(getParent().uid);
-      if (!familyKey) {
-        if (!cancelled) setLocked(true);
-        return;
-      }
       const [family, storedId] = await Promise.all([
-        fetchUnlockedFamily(familyKey),
+        fetchSignedInFamily(),
         readValue('activeChildId'),
       ]);
       if (cancelled) return;
@@ -59,8 +53,10 @@ export function useHome() {
       list.forEach(loadSubjects);
     };
 
-    load().catch(() => {
-      if (!cancelled) setListFailed(true);
+    load().catch((error: unknown) => {
+      if (cancelled) return;
+      if (error instanceof FamilyKeyMissingError) setLocked(true);
+      else setListFailed(true);
     });
     return () => {
       cancelled = true;

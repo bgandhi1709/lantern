@@ -12,7 +12,7 @@ param sql {
 @description('Client id of the identity that deploys: the SQL server\'s only admin, Entra sign-in only. The release passes the GitHub variable AZURE_CLIENT_ID.')
 param sqlAdminClientId string
 
-@description('Blob containers. `workspaces` holds every Child\'s Workspace and is passed to both apps; `ncert` and `ssc` hold each Board\'s refined corpus.')
+@description('Blob containers. `workspaces` holds every Child\'s Workspace; `ncert` and `ssc` hold each Board\'s content and its Concept videos and posters, which the API streams. All three are passed to both apps.')
 param containers {
   workspaces: string
   ncert: string
@@ -24,6 +24,10 @@ param cosmos {
   database: string
   contentContainer: string
   contentThroughput: int
+  @description('How long the API keeps a Family\'s content after its last use (D143).')
+  contentKeptMinutes: int
+  @description('The most content entries the API keeps for all Families together (D143).')
+  contentKeptEntries: int
 }
 
 @description('Object id of whoever loads the Board content. Gets the Cosmos DB data contributor role; empty grants no one.')
@@ -111,6 +115,8 @@ var insightsSecret = { name: 'appinsights-connection-string', value: insights.pr
 // Names both apps read, each from the resource that owns it.
 var sharedEnv = [
   { name: 'Storage__WorkspaceContainer', value: containers.workspaces }
+  { name: 'Storage__NcertContainer', value: containers.ncert }
+  { name: 'Storage__SscContainer', value: containers.ssc }
   {
     name: 'Sql__ConnectionString'
     value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${sql.database};Authentication=Active Directory Managed Identity;User Id=${identity.properties.clientId};Encrypt=True'
@@ -422,6 +428,8 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'Cosmos__Endpoint', value: cosmosAccount.properties.documentEndpoint }
             { name: 'Cosmos__Database', value: cosmos.database }
             { name: 'Cosmos__ContentContainer', value: cosmos.contentContainer }
+            { name: 'Cosmos__ContentKeptMinutes', value: string(cosmos.contentKeptMinutes) }
+            { name: 'Cosmos__ContentKeptEntries', value: string(cosmos.contentKeptEntries) }
             { name: 'Broker__Url', secretRef: amqpUrlSecret.name }
             { name: 'Actions__Exchange', value: actions.exchange }
             { name: 'Security__Key', secretRef: 'security-key' }

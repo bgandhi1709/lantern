@@ -18,6 +18,23 @@ const failureOf = async (call: Promise<unknown>) => {
   throw new Error('expected the call to fail');
 };
 
+describe('a media source', () => {
+  it('is the full address with the token in a header, never in the address', async () => {
+    const source = await clientWith(jest.fn(), async () => 'abc').source(
+      '/v1/children/c/chapters/k/concepts/x/video',
+    );
+
+    expect(source).toEqual({
+      uri: 'https://api.test/v1/children/c/chapters/k/concepts/x/video',
+      headers: { Authorization: 'Bearer abc' },
+    });
+  });
+
+  it('has no Authorization header when nobody is signed in', async () => {
+    expect((await clientWith(jest.fn(), async () => null).source('/p')).headers).toEqual({});
+  });
+});
+
 describe('a delete that carries extra headers', () => {
   it('sends them beside the token and keeps its own Accept', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(204, undefined));

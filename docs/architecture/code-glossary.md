@@ -99,7 +99,8 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
   depend on its peers or grow past one responsibility, for example one use case over several services, called by its
   controller.
 - Depends on services (and resolvers), never on repositories directly.
-- Lantern has none yet; see [`recipes.md`](recipes.md#interactor) for when to add the first.
+- Example: `EraseFamilyInteractor` erases the Family through `IFamilyService`, then has `ISubjectService` forget the content
+  kept for it (D143). See [`recipes.md`](recipes.md#interactor) for when to add another.
 - Not this: validation strategies are named `*Validator`, never `*Interactor`.
 
 **Validator** (`{Noun}Validator : IValidator<{Noun}>`, `Validation/`) **(tested)**
@@ -129,9 +130,9 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 - Meaning: the storage operations a service may ask for, beyond `IRepositoryBase<T>`. The contract lives in Core; the
   class lives in `Lantern.Repository`.
 
-**Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`).
+**Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`, `IBoardMediaStore`).
 
-**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded.
+**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(familyId, board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(familyId, board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into the Plan's Concepts (`IReadOnlyList<ChapterPlan.PlanConcept>`), and throws `PlanNotFound` when the Chapter has no Plan (D141, D143). `ForgetFamily(familyId)` drops everything kept for the Family, on Family erase.
 
 **Calculator** (`I{Noun}Calculator` / `{Noun}Calculator`, `Service/`)
 - Meaning: pure computation that more than one service shares, behind an interface. No storage, no
@@ -157,9 +158,10 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 - Meaning: the Workspace prefixes (`{familyId}/`, `{familyId}/{childId}/`), the Board master names the local stack reads
   (`refined/`, `manifest/class-N.json`), the Class manifest schema id, and the class key and id of a class document in Cosmos
   DB (`cbse-3`, `class:cbse-3`). They are
-  a contract with the content in the Board containers and with what is already stored, so they are not settings (D36) and they live in one class
-  instead of as literals in the store.
-- An instance registered as a singleton in `CoreModule`, injected into `WorkspaceStore` and `ContentRepository`; a model that needs a schema id is
+  a contract with the content in the Board containers and with what is already stored, so they are not settings (D36). They live in
+  `content-layout.json` beside the class, embedded in `Lantern.Core` and read once by `ContentLayout.Load(IJsonService)`, which refuses a
+  missing or empty name (D144), instead of as literals in the store.
+- The loaded instance registered as a singleton in `CoreModule`, injected into `WorkspaceStore` and `ContentRepository`; a model that needs a schema id is
   handed it (`EnsureValid(layout.ClassManifestSchema)`). Tests that pin the real names write them as literals on purpose.
 - Not for environment values (those are Options) and not for fixed sets of values (those are enums).
 
@@ -211,12 +213,18 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Content repository** (`ContentRepository`, no base class) **(tested: the only Cosmos DB client holder)**
 - Meaning: reads the `content` container by id and partition, never by query, with the stream API, and deserializes through
-  `IJsonService`. It refuses a document with no manifest, an unknown schema or counts that do not match. Registered scoped in
+  `IJsonService`. It refuses a document with no manifest, an unknown schema or counts that do not match. It keeps each Class manifest
+  and Plan it found per Family in its own size-limited `MemoryCache` (D143): half the Class's Chapters per Family, most
+  recently opened first (`FamilyCache`), dropped after the keep time unused (`Cosmos:ContentKeptMinutes`) or when the Family is erased, at most `Cosmos:ContentKeptEntries` entries in all; content not found is read again next time. Registered scoped in
   `RepositoryModule` over the singleton `CosmosClient`, which signs in with the managed identity, or with the emulator key when `Cosmos:Key` is set.
 
 **Document** (`{Kind}Document`, `Documents/`, internal)
 - Meaning: the stored shape of a Cosmos DB document, the counterpart of an Entity. It holds only the fields the repository
-  reads (`ClassDocument.Manifest`). Example: `ClassDocument`.
+  reads (`ClassDocument.Manifest`). Example: `ClassDocument`, `PlanDocument`, `ChapterDocument`. A part of a document is a
+  `{Noun}File` class nested inside its document, named for the content file it was loaded from
+  (`PlanDocument.PlanConceptFile`, `ChapterDocument.RefinedConceptFile`, `ChapterDocument.QaFile`), so each document is one file.
+  A model or API model made only of parts of one Plan nests them the same way (`ChapterPlan.PlanConcept`,
+  `ChapterPlan.RecallQuestion`, `ChapterPlanModel.PlanConceptModel`).
 
 **Entity** (`{Noun}Entity`, `Entities/`) **(tested: internal)**
 - Meaning: the stored row shape of one SQL table or view. A Family's row implements `IFamilyEntity`; personal text is
@@ -237,6 +245,8 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Store** (`{Noun}Store`) **(tested: the only Blob client holder)**
 - Meaning: the Blob counterpart of a repository. `WorkspaceStore` sweeps a Child's or a Family's Workspace prefix.
+  `BoardMediaStore` streams a Concept's `video.mp4` or `poster.webp` from the Board's container (`ncert`, `ssc`), named by
+  a `ConceptMediaRef`, and throws `MediaNotFound` on 404. The architecture test lets any class whose name ends in `Store` hold a Blob client (D141).
 
 **Ledger** (`ActionLedger`): the `action_ledger` and `action_done` tables. A subscriber that finished adds its own `action_done` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
 

@@ -1,0 +1,326 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Azure.Storage.Blobs;
+using Lantern.Api.Models;
+using Lantern.Api.Tests.Infrastructure;
+using Lantern.Core.Constants;
+using Lantern.Core.Models;
+using Lantern.Repository;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Lantern.Api.Tests.Controllers;
+
+[Collection(ApiCollection.Name)]
+public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
+{
+    private const int PlanClass = 5;
+    private const string Unplanned = "zzbk102";
+
+    private static readonly Chapter[] Sharing =
+    [
+        new(PlanSeed.Chapter, PlanSeed.Book, 1, "Sharing Fairly", "Making equal groups."),
+        new(Unplanned, PlanSeed.Book, 2, "Measuring", "Longer and shorter."),
+    ];
+
+    private static readonly (Subject Subject, Chapter[] Chapters)[] ClassFive = [(new Subject("mathematics", "Mathematics", "maths", Sharing.Length), Sharing)];
+
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString, cosmos.Settings);
+
+    [Fact]
+    public async Task Get_APlannedChapter_ReturnsTheWholePlan_JoinedWithItsChapter_InBookOrder()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(PlanOf(child, PlanSeed.Chapter));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var plan = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
+        Assert.Equal(
+            (PlanSeed.Chapter, 1, "Sharing Fairly", "Making equal groups.", "mathematics", "Mathematics", PlanClass),
+            ((string)plan["chapterId"]!, (int)plan["number"]!, (string)plan["title"]!, (string)plan["summary"]!, (string)plan["subjectId"]!, (string)plan["subjectName"]!, (int)plan["classLevel"]!)
+        );
+        AssertJson(
+            """
+            { "conceptId": "zzbk101-c1", "number": 1, "name": "Equal shares", "summary": "Splitting a set so each person gets the same.",
+              "explain": "Explain zzbk101-c1.", "howTheBookShowsIt": "Shown zzbk101-c1.", "doItTogether": "Together zzbk101-c1.",
+              "watchOut": "Careful zzbk101-c1.", "parentNote": "Note zzbk101-c1.", "quickCheck": "Check zzbk101-c1.",
+              "recall": [
+                { "question": "How many each?", "answer": "Three each.", "tryAtHome": "Share nine buttons among three cups." },
+                { "question": "What is left?", "answer": "Nothing is left.", "tryAtHome": "Count what stays on the table." }
+              ],
+              "hasVideo": true }
+            """,
+            plan["concepts"]![0]!.ToJsonString()
+        );
+        Assert.Equal(("zzbk101-c2", 2, false), ((string)plan["concepts"]![1]!["conceptId"]!, (int)plan["concepts"]![1]!["number"]!, (bool)plan["concepts"]![1]!["hasVideo"]!));
+        Assert.Equal(2, plan["concepts"]!.AsArray().Count);
+        Assert.DoesNotContain("Name the leftover.", plan.ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Get_AChapterWithNoPlan_Is404PlanNotFound()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(PlanOf(child, Unplanned));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("plan-not-found", await response.ProblemCodeAsync());
+    }
+
+    [Theory]
+    [InlineData("gegp101")]
+    [InlineData("zzzz999")]
+    public async Task Get_AChapterOutsideTheChildsClass_OrUnknown_Is404ChapterNotFound(string chapterId)
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(PlanOf(child, chapterId));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("chapter-not-found", await response.ProblemCodeAsync());
+    }
+
+    [Theory]
+    [InlineData("plan")]
+    [InlineData("concepts/zzbk101-c1/video")]
+    [InlineData("concepts/zzbk101-c1/poster")]
+    public async Task AnotherFamilysChild_IsExactlyAsNotFoundAsAnIdThatDoesNotExist(string path)
+    {
+        using var owner = Client(NewUid());
+        using var stranger = Client(NewUid());
+        var child = await ReadyChildAsync(owner);
+        await ReadyChildAsync(stranger);
+
+        var theirs = await stranger.GetAsync(Of(child.ChildId, path));
+        var unknown = await stranger.GetAsync(Of(Guid.NewGuid(), path));
+
+        Assert.Equal(HttpStatusCode.NotFound, theirs.StatusCode);
+        var theirText = await ProblemTextAsync(theirs);
+        Assert.EndsWith("|child-not-found", theirText);
+        Assert.Equal(await ProblemTextAsync(unknown), theirText);
+    }
+
+    [Theory]
+    [InlineData(ConceptMedia.Video, "video", "video/mp4")]
+    [InlineData(ConceptMedia.Poster, "poster", "image/webp")]
+    public async Task Media_OfAConceptWithAVideo_IsItsBytes_TypedAndNeverStored(ConceptMedia media, string route, string contentType)
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(Of(child.ChildId, $"concepts/{PlanSeed.First}/{route}"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(contentType, response.Content.Headers.ContentType!.MediaType);
+        Assert.True(response.Headers.CacheControl!.NoStore);
+        Assert.Equal($"{media} of {PlanSeed.First}", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Video_ARangeRequest_IsPartialContent()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        using var request = new HttpRequestMessage(HttpMethod.Get, Of(child.ChildId, $"concepts/{PlanSeed.First}/video"));
+        request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 4);
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
+        Assert.Equal("Video", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Media_OfAConceptWithNoVideo_Is404MediaNotFound_EvenIfAFileIsThere()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await PutMediaAsync(PlanSeed.Second, "video.mp4", "stray");
+
+        var response = await client.GetAsync(Of(child.ChildId, $"concepts/{PlanSeed.Second}/video"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("media-not-found", await response.ProblemCodeAsync());
+    }
+
+    [Fact]
+    public async Task Media_ThePlanPromisesButTheBoardLacks_Is404MediaNotFound()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await Container().DeleteBlobIfExistsAsync($"plans/{PlanSeed.Book}/{PlanSeed.Chapter}/{PlanSeed.First}/poster.webp");
+
+        var response = await client.GetAsync(Of(child.ChildId, $"concepts/{PlanSeed.First}/poster"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("media-not-found", await response.ProblemCodeAsync());
+    }
+
+    [Theory]
+    [InlineData("concepts/..%2F..%2Fsecret/video")]
+    [InlineData("concepts/%2E%2E/video")]
+    [InlineData("concepts/zzbk101-c1%2Fvideo.mp4/video")]
+    [InlineData("concepts/gegp101-c1/video")]
+    [InlineData("concepts/ZZBK101-C1/video")]
+    public async Task Media_APathShapedOrForeignConceptId_Is404_AndReadsNothing(string path)
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(Of(child.ChildId, path));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.DoesNotContain("Video of", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Media_OfAConceptNotInThePlan_Is404ConceptNotFound()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(Of(child.ChildId, "concepts/zzbk101-c9/video"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("concept-not-found", await response.ProblemCodeAsync());
+    }
+
+    [Fact]
+    public async Task Media_OfAChapterOutsideTheChildsClass_Is404ChapterNotFound()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(Of(child.ChildId, $"concepts/{PlanSeed.First}/video", "gegp101"));
+
+        Assert.Equal("chapter-not-found", await response.ProblemCodeAsync());
+    }
+
+    [Fact]
+    public async Task WithoutAToken_Is401_AndACallerWhoNeverRegistered_Is404NotRegistered()
+    {
+        using var anonymous = factory.CreateClient();
+        using var unregistered = Client(NewUid());
+
+        foreach (var path in new[] { "plan", $"concepts/{PlanSeed.First}/video" })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Of(Guid.NewGuid(), path))).StatusCode);
+            Assert.Equal("not-registered", await (await unregistered.GetAsync(Of(Guid.NewGuid(), path))).ProblemCodeAsync());
+        }
+    }
+
+    [Fact]
+    public async Task PastThePerMinuteLimit_Is429_ForThatCallerOnly()
+    {
+        using var noisy = Client(NewUid());
+        using var quiet = Client(NewUid());
+        var child = await ReadyChildAsync(quiet);
+
+        HttpStatusCode last = default;
+        for (var n = 0; n < 40; n++)
+        {
+            last = (await noisy.GetAsync(Of(Guid.NewGuid(), $"concepts/{PlanSeed.First}/video"))).StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, last);
+        Assert.Equal(HttpStatusCode.OK, (await quiet.GetAsync(PlanOf(child, PlanSeed.Chapter))).StatusCode);
+    }
+
+    [Fact]
+    public async Task ErrorsAndLogs_HoldNoBlobPath()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(Of(child.ChildId, $"concepts/{PlanSeed.Second}/poster"));
+
+        Assert.DoesNotContain("plans/", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EraseTheFamily_DropsThePlansItKept_AtOnce()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(PlanOf(child, PlanSeed.Chapter))).StatusCode);
+        var kept = factory.Services.GetRequiredKeyedService<IMemoryCache>(ContentRepository.CacheKey);
+        var planKey = $"content:{child.FamilyId:N}:plan:{TestServices.Layout.ClassKey(BoardType.Cbse, PlanClass)}/{PlanSeed.Chapter}";
+        Assert.True(kept.TryGetValue(planKey, out _));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteFamilyAsync()).StatusCode);
+
+        Assert.False(kept.TryGetValue(planKey, out _));
+        Assert.False(kept.TryGetValue($"content:{child.FamilyId:N}", out _));
+    }
+
+    public void Dispose() => factory.Dispose();
+
+    private async Task<(Guid FamilyId, Guid ChildId)> ReadyChildAsync(HttpClient client)
+    {
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Cbse, PlanClass, ClassFive);
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, PlanClass);
+        await PutMediaAsync(PlanSeed.First, "video.mp4", $"{ConceptMedia.Video} of {PlanSeed.First}");
+        await PutMediaAsync(PlanSeed.First, "poster.webp", $"{ConceptMedia.Poster} of {PlanSeed.First}");
+        var family = await RegisterAsync(client);
+
+        return (family.FamilyId, family.Children.Single().ChildId);
+    }
+
+    private BlobContainerClient Container() => azurite.CreateBlobClient().GetBlobContainerClient(TestSettings.NcertContainer);
+
+    private async Task PutMediaAsync(string conceptId, string fileName, string text)
+    {
+        var container = Container();
+        await container.CreateIfNotExistsAsync();
+        await container.GetBlobClient($"plans/{PlanSeed.Book}/{PlanSeed.Chapter}/{conceptId}/{fileName}").UploadAsync(BinaryData.FromString(text), overwrite: true);
+    }
+
+    private static Uri PlanOf((Guid FamilyId, Guid ChildId) child, string chapterId) => Of(child.ChildId, "plan", chapterId);
+
+    private static Uri Of(Guid childId, string path, string chapterId = PlanSeed.Chapter) =>
+        new($"/v1/children/{childId}/chapters/{chapterId}/{path}", UriKind.Relative);
+
+    private static async Task<string> ProblemTextAsync(HttpResponseMessage response)
+    {
+        var problem = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
+
+        return $"{problem["status"]}|{problem["title"]}|{problem["detail"]}|{problem["code"]}";
+    }
+
+    private static void AssertJson(string expected, string actual) =>
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(actual)), $"Expected {expected}{Environment.NewLine}Actual {actual}");
+
+    private HttpClient Client(string uid) => factory.CreateClient().WithBearer(TestTokens.Create(uid));
+
+    private static string NewUid() => $"uid-{Guid.NewGuid():N}";
+
+    private static string Locked(string plaintext) => $"v1.{Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(plaintext))}.{Guid.NewGuid():N}";
+
+    private static async Task<FamilyModel> RegisterAsync(HttpClient client)
+    {
+        var body = new FamilyRegisterRequest
+        {
+            FamilyId = Guid.NewGuid(),
+            Region = "Gujarat",
+            Board = BoardType.Cbse,
+            Language = "gu",
+            ParentName = Locked("Parent"),
+            ParentEmail = Locked("parent@example.test"),
+            RecoveryWrappedKey = Locked("recovery-key"),
+            RecoverySalt = Locked("recovery-salt"),
+            Consent = new ConsentModel { Accepted = true, NoticeVersion = "2026-09" },
+            Children = [new ChildSaveModel { Name = Locked("Child"), ClassLevel = PlanClass, BirthYear = Locked("2018"), School = Locked("School") }],
+        };
+
+        var response = await client.RegisterAsync(body);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        return (await response.Content.ReadFromJsonAsync<FamilyModel>())!;
+    }
+}

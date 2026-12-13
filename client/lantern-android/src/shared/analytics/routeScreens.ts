@@ -10,4 +10,6 @@ export const ROUTE_SCREENS: Partial<Record<string, ScreenName>> = {
   'coming-next': 'coming-next',
   'subject/[subjectId]': 'chapters',
   'chapter/[chapterId]/history': 'chapter-history',
+  'chapter/[chapterId]/plan': 'plan',
+  'chapter/[chapterId]/lesson': 'lesson',
 };

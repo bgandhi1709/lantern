@@ -1,3 +1,4 @@
+using Lantern.Core.Configuration;
 using System.Globalization;
 using System.Text;
 using Azure.Storage.Blobs;
@@ -10,14 +11,44 @@ namespace Lantern.Api.Test.Integration.Host;
 // and guidance per Book. Both carry the build leftovers a Child must never be given. Safe to run again.
 internal static class LocalBoardMasters
 {
-    private static string[] PlanFiles(string book, string chapter) =>
+    private static (string Name, string Content)[] PlanFiles(string book, string chapter) =>
     [
-        $"plans/{book}/{chapter}.plan.json",
-        $"plans/{book}/{chapter}/{chapter}-c1/poster.webp",
-        $"plans/{book}/{chapter}/{chapter}-c1/video.mp4",
+        ($"plans/{book}/{chapter}.plan.json", PlanJson(chapter)),
+        ($"plans/{book}/{chapter}/{chapter}-c1/poster.webp", null),
+        ($"plans/{book}/{chapter}/{chapter}-c1/video.mp4", null),
     ];
 
-    public static async Task SeedAsync(BlobServiceClient blobs, CatalogOptions catalog, CancellationToken cancellationToken)
+    private static string ContentOf(string folder, string chapter) =>
+        folder switch
+        {
+            "refined" => RefinedJson(chapter),
+            "summaries" => $$"""{"schema_version":"summary-v1","chapter_id":"{{chapter}}","summary":"A made-up chapter."}""",
+            _ => null,
+        };
+
+    private static string RefinedJson(string chapter) =>
+        $$"""
+        {"schema_version":"refine-v1","chapter_id":"{{chapter}}","chapter_title":"Made up","concepts":[
+          {"id":"{{chapter}}-c1","name":"Counting on","summary":"Adding by counting forward.","qa":[
+            {"q":"What comes after four?","a":"Five.","try":"Count steps on the stairs."},
+            {"q":"Count on two from six.","a":"Seven, eight.","try":"Use fingers."}]},
+          {"id":"{{chapter}}-c2","name":"Counting back","summary":"Taking away by counting backward.","qa":[
+            {"q":"What comes before four?","a":"Three.","try":"Walk back one step."}]}]}
+        """;
+
+    private static string PlanJson(string chapter) =>
+        $$"""
+        {"concepts":[
+          {"concept_id":"{{chapter}}-c1","explain":"Start at a number and say the next ones.","how_the_book_shows_it":"A number line with hops.",
+           "do_it_together":"Hop along tiles on the floor.","watch_out":"Do not count the start number.","parent_note":"Keep it playful.",
+           "quick_check":"Count on three from five.","recall":["{{chapter}}-c1-q1"],"video":"video.mp4"},
+          {"concept_id":"{{chapter}}-c2","explain":"Start at a number and say the ones before it.","how_the_book_shows_it":"Hops going left.",
+           "do_it_together":"Hop back along the tiles.","watch_out":"Say each number once.","parent_note":"Go slowly.",
+           "quick_check":"Count back two from nine.","recall":["{{chapter}}-c2-q1"]}],
+         "check_pool":["{{chapter}}-c1-q2"]}
+        """;
+
+    public static async Task SeedAsync(BlobServiceClient blobs, StorageOptions catalog, CancellationToken cancellationToken)
     {
         var ncert = blobs.GetBlobContainerClient(catalog.NcertContainer);
         var ssc = blobs.GetBlobContainerClient(catalog.SscContainer);
@@ -34,12 +65,12 @@ internal static class LocalBoardMasters
             {
                 foreach (var folder in new[] { "refined", "summaries", "text", "chapters", "drafts" })
                 {
-                    await PutAsync(ncert, $"{folder}/{book}/{book}{chapter}.json", null, cancellationToken);
+                    await PutAsync(ncert, $"{folder}/{book}/{book}{chapter}.json", ContentOf(folder, $"{book}{chapter}"), cancellationToken);
                 }
 
-                foreach (var plan in PlanFiles(book, $"{book}{chapter}"))
+                foreach (var (name, content) in PlanFiles(book, $"{book}{chapter}"))
                 {
-                    await PutAsync(ncert, plan, null, cancellationToken);
+                    await PutAsync(ncert, name, content, cancellationToken);
                 }
             }
         }
@@ -52,12 +83,12 @@ internal static class LocalBoardMasters
                 Entry(sscCatalog, $$"""{"board":"ssc","book_id":"{{book}}","grade":{{classLevel}},"medium":"English","first_chapter":1,"last_chapter":1}""");
                 foreach (var folder in new[] { "refined", "summaries", "text", "chapters", "drafts" })
                 {
-                    await PutAsync(ssc, $"{folder}/{book}/{book}-01.json", null, cancellationToken);
+                    await PutAsync(ssc, $"{folder}/{book}/{book}-01.json", ContentOf(folder, $"{book}-01"), cancellationToken);
                 }
 
-                foreach (var plan in PlanFiles(book, $"{book}-01"))
+                foreach (var (name, content) in PlanFiles(book, $"{book}-01"))
                 {
-                    await PutAsync(ssc, plan, null, cancellationToken);
+                    await PutAsync(ssc, name, content, cancellationToken);
                 }
 
                 await PutAsync(ssc, $"toc/{book}.json", null, cancellationToken);

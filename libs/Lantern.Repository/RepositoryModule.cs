@@ -9,6 +9,7 @@ using Lantern.Repository.UnitOfWork;
 using Mapster;
 using Microsoft.Azure.Cosmos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -68,6 +69,11 @@ public static class RepositoryModule
         services.TryAddScoped<IRepositoryBase<Core.Models.Family>>(serviceProvider => serviceProvider.GetRequiredService<IFamilyRepository>());
         services.TryAddScoped<IActionLedger, ActionLedger>();
         services.TryAddScoped<IProgressRepository, ProgressRepository>();
+        services.TryAddKeyedSingleton<IMemoryCache>(
+            ContentRepository.CacheKey,
+            (serviceProvider, _) =>
+                new MemoryCache(new MemoryCacheOptions { SizeLimit = serviceProvider.GetRequiredService<IOptions<CosmosOptions>>().Value.ContentKeptEntries })
+        );
         services.TryAddScoped<IContentRepository>(serviceProvider =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<CosmosOptions>>().Value;
@@ -75,7 +81,9 @@ public static class RepositoryModule
             return new ContentRepository(
                 serviceProvider.GetRequiredService<CosmosClient>().GetContainer(options.Database, options.ContentContainer),
                 serviceProvider.GetRequiredService<IJsonService>(),
-                serviceProvider.GetRequiredService<ContentLayout>()
+                serviceProvider.GetRequiredService<ContentLayout>(),
+                serviceProvider.GetRequiredKeyedService<IMemoryCache>(ContentRepository.CacheKey),
+                TimeSpan.FromMinutes(options.ContentKeptMinutes)
             );
         });
         services.AddSingleton<IRegister, RepositoryProfile>();
@@ -83,6 +91,17 @@ public static class RepositoryModule
             serviceProvider.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(Storage(serviceProvider).WorkspaceContainer),
             serviceProvider.GetRequiredService<ContentLayout>()
         ));
+        services.TryAddSingleton<IBoardMediaStore>(serviceProvider =>
+        {
+            var blobs = serviceProvider.GetRequiredService<BlobServiceClient>();
+            var options = Storage(serviceProvider);
+
+            return new BoardMediaStore(
+                blobs.GetBlobContainerClient(options.NcertContainer),
+                blobs.GetBlobContainerClient(options.SscContainer),
+                serviceProvider.GetRequiredService<ContentLayout>()
+            );
+        });
 
         return services;
     }

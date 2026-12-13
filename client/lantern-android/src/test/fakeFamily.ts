@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { createFamilyKeys, lockText, makeFamilyId } from '../shared/crypto';
 import { keepFamilyKey } from '../shared/storage';
 import { FAKE_UID, fakeRestoredSession } from './fakeFirebaseAuth';
+import { SHARING_PLAN } from './planFixtures';
 
 export const AARYA = '11111111-1111-4111-8111-111111111111';
 export const ROHAN = '22222222-2222-4222-8222-222222222222';
@@ -223,6 +224,8 @@ export function answerLikeTheApi(get: jest.Mock, familyKey: string, miraAdded = 
       return schema.parse(chaptersPageOf(CHAPTER_ROWS[`${childId}/${name}`] ?? [], path));
     }
     if (kind === 'chapters' && tail === 'attempts') return schema.parse(historyPageOf(name, path));
+    if (kind === 'chapters' && tail === 'plan')
+      return schema.parse({ ...SHARING_PLAN, chapterId: name });
     return schema.parse(SUBJECTS[childId]);
   });
 }

@@ -47,8 +47,8 @@ public sealed class LayerTests
         new()
         {
             { typeof(LanternContext), "UnitOfWork`1" },
-            { typeof(BlobContainerClient), "WorkspaceStore" },
-            { typeof(BlobServiceClient), "WorkspaceStore" },
+            { typeof(BlobContainerClient), "*Store" },
+            { typeof(BlobServiceClient), "*Store" },
             { typeof(CosmosClient), "ContentRepository" },
             { typeof(Container), "ContentRepository" },
             { typeof(IConnection), "RabbitMqPublishingService" },
@@ -65,7 +65,7 @@ public sealed class LayerTests
             .Select(type => type.Name)
             .Distinct();
 
-        Assert.All(holders, holder => Assert.Equal(owner, holder));
+        Assert.All(holders, holder => Assert.True(owner.StartsWith('*') ? holder.EndsWith(owner[1..], StringComparison.Ordinal) : holder == owner, $"{holder} holds {client.Name}; only {owner} may."));
     }
 
     [Theory]

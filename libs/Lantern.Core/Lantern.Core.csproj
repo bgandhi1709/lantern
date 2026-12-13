@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Storage\content-layout.json" LogicalName="content-layout.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Lantern.Api.Tests" />
     <InternalsVisibleTo Include="Lantern.Functions.Tests" />
   </ItemGroup>

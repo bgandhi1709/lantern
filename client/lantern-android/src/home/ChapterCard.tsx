@@ -6,12 +6,12 @@ import { ChapterStateTracker } from './ChapterStateTracker';
 import type { Chapter } from './chaptersApi';
 import { HistoryIcon } from './homeIcons';
 
-type Props = { chapter: Chapter; onAction: () => void; onOpenHistory: () => void };
+type Props = { chapter: Chapter; onOpenPlan: () => void; onOpenHistory: () => void };
 
-export function ChapterCard({ chapter, onAction, onOpenHistory }: Props) {
+export function ChapterCard({ chapter, onOpenPlan, onOpenHistory }: Props) {
   const text = useStrings().home.chapters;
   const line = stateLine(text, chapter);
-  const action = text.actions[chapter.state];
+  const action = text.openPlan;
   const attempts = text.attempts(chapter.attemptCount);
   const outlined = chapter.state === 'checked';
 
@@ -20,7 +20,7 @@ export function ChapterCard({ chapter, onAction, onOpenHistory }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${chapter.title}, ${line}. ${action}`}
-        onPress={onAction}
+        onPress={onOpenPlan}
         className="gap-3 px-4 py-3.5"
       >
         <View className="flex-row items-start gap-3">

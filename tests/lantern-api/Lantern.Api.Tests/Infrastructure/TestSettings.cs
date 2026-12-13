@@ -15,9 +15,9 @@ internal static class TestSettings
 
     public static string WorkspaceContainer => Root["Storage:WorkspaceContainer"];
 
-    public static string NcertContainer => Root["Catalog:NcertContainer"];
+    public static string NcertContainer => Root["Storage:NcertContainer"];
 
-    public static string SscContainer => Root["Catalog:SscContainer"];
+    public static string SscContainer => Root["Storage:SscContainer"];
 
     public static string CosmosDatabase => Root["Cosmos:Database"];
 

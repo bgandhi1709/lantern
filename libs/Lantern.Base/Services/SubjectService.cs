@@ -11,6 +11,7 @@ internal sealed class SubjectService(
     IServiceBase<Child> children,
     IServiceBase<Family> families,
     IContentRepository content,
+    IBoardMediaStore boardMedia,
     IProgressRepository progress,
     IPageCalculator pages,
     IMapper mapper
@@ -59,6 +60,30 @@ internal sealed class SubjectService(
         return new ChapterAttempts(new ChapterHeader(place, summary), pages.Slice(history, limit, cursor));
     }
 
+    public async Task<ChapterPlan> PlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
+    {
+        var child = await ActiveChildAsync(childId, cancellationToken);
+        var board = await BoardAsync(child, cancellationToken);
+        var place = (await content.ClassAsync(child.FamilyId, board, child.ClassLevel, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
+        var concepts = await content.PlanAsync(child.FamilyId, board, child.ClassLevel, place.Chapter.ChapterId, cancellationToken);
+
+        return new ChapterPlan(board, place, child.ClassLevel, concepts);
+    }
+
+    public async Task<MediaFile> ConceptMediaAsync(Guid childId, string chapterId, string conceptId, ConceptMedia media, CancellationToken cancellationToken)
+    {
+        var plan = await PlanAsync(childId, chapterId, cancellationToken);
+        var concept = plan.Concepts.FirstOrDefault(entry => entry.ConceptId == conceptId) ?? throw new LanternException(LanternErrorCode.ConceptNotFound);
+        if (!concept.HasVideo)
+        {
+            throw new LanternException(LanternErrorCode.MediaNotFound);
+        }
+
+        return await boardMedia.ReadAsync(new ConceptMediaRef(plan.Board, plan.BookId, plan.ChapterId, concept.ConceptId, media), cancellationToken);
+    }
+
+    public void ForgetFamily(Guid familyId) => content.ForgetFamily(familyId);
+
     private async Task<Child> ActiveChildAsync(Guid childId, CancellationToken cancellationToken)
     {
         var child = await children.SingleAsync(childId, cancellationToken);
@@ -67,5 +92,7 @@ internal sealed class SubjectService(
     }
 
     private async Task<ClassManifest> ClassAsync(Child child, CancellationToken cancellationToken) =>
-        await content.ClassAsync((await families.SingleAsync(child.FamilyId, cancellationToken)).Board, child.ClassLevel, cancellationToken);
+        await content.ClassAsync(child.FamilyId, await BoardAsync(child, cancellationToken), child.ClassLevel, cancellationToken);
+
+    private async Task<BoardType> BoardAsync(Child child, CancellationToken cancellationToken) => (await families.SingleAsync(child.FamilyId, cancellationToken)).Board;
 }
