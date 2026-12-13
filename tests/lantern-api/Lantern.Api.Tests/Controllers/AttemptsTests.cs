@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class AttemptsTests(AzuriteFixture azurite, CosmosFixture cosmos) : IDisposable
+public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
 {
     private const int LoadedClass = 8;
     private const int UnloadedClass = 9;
@@ -28,7 +28,7 @@ public sealed class AttemptsTests(AzuriteFixture azurite, CosmosFixture cosmos) 
 
     private static readonly DateTimeOffset Day = new(2026, 10, 1, 16, 5, 40, TimeSpan.Zero);
 
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString, cosmos.Settings);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString, cosmos.Settings);
 
     [Fact]
     public async Task Get_AChapterWithTwoAttempts_ReturnsItsHeader_AndEveryAttemptAndCheckNewestFirst()

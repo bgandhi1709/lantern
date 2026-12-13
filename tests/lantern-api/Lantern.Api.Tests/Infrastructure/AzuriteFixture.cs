@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using Azure.Data.Tables;
 using Azure.Storage.Blobs;
 
 namespace Lantern.Api.Tests.Infrastructure;
@@ -21,8 +20,8 @@ public sealed class AzuriteFixture : IAsyncLifetime, IDisposable
 
     public async ValueTask InitializeAsync()
     {
-        var tablePort = GetFreeTcpPort();
         var blobPort = GetFreeTcpPort();
+        var tablePort = GetFreeTcpPort();
         var queuePort = GetFreeTcpPort();
         dataDirectory = Directory.CreateTempSubdirectory("lantern-azurite-").FullName;
 
@@ -30,7 +29,6 @@ public sealed class AzuriteFixture : IAsyncLifetime, IDisposable
             CultureInfo.InvariantCulture,
             $"DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
                 + $"AccountKey={EmulatorAccountKey};"
-                + $"TableEndpoint=http://127.0.0.1:{tablePort}/devstoreaccount1;"
                 + $"BlobEndpoint=http://127.0.0.1:{blobPort}/devstoreaccount1;"
         );
 
@@ -102,14 +100,12 @@ public sealed class AzuriteFixture : IAsyncLifetime, IDisposable
         }
     }
 
-    public TableServiceClient CreateClient() => new(ConnectionString);
-
     public BlobServiceClient CreateBlobClient() => new(ConnectionString);
 
     private async Task WaitUntilReadyAsync()
     {
         var deadline = DateTimeOffset.UtcNow.AddSeconds(20);
-        var probe = CreateClient().GetTableClient("startupprobe");
+        var probe = CreateBlobClient().GetBlobContainerClient("startupprobe");
         Exception lastError = null;
 
         while (DateTimeOffset.UtcNow < deadline)

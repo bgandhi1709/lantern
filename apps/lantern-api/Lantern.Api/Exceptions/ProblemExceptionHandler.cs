@@ -75,6 +75,8 @@ internal sealed class ProblemExceptionHandler(ILogger<ProblemExceptionHandler> l
             LanternErrorCode.InvalidSearch => (HttpStatusCode.BadRequest, "invalid-search", "Invalid search", "The search text must be at most 64 characters."),
             LanternErrorCode.SubjectNotFound => (HttpStatusCode.NotFound, "subject-not-found", "Subject not found", "No such subject for this child."),
             LanternErrorCode.ChildLimitReached => (HttpStatusCode.Conflict, "child-limit-reached", "Child limit reached", "A family holds at most six children."),
+            LanternErrorCode.ChapterNotPlanned => (HttpStatusCode.Conflict, "chapter-not-planned", "Chapter not planned", "Plan this chapter first."),
+            LanternErrorCode.ConceptsAllDone => (HttpStatusCode.Conflict, "concepts-all-done", "Every concept is done", "Every concept of this plan is already done."),
             LanternErrorCode.ChildDeleting => (HttpStatusCode.Conflict, "child-deleting", "Child is being deleted", "This child is being deleted."),
             LanternErrorCode.FamilyIdTaken => (HttpStatusCode.Conflict, "family-id-taken", "Family id taken", "A family with this id already exists."),
             LanternErrorCode.ClassNotAvailable => (HttpStatusCode.BadRequest, "class-not-available", "Class not available", "Lantern does not have books for this Class on the Family's Board yet."),
@@ -87,7 +89,6 @@ internal sealed class ProblemExceptionHandler(ILogger<ProblemExceptionHandler> l
             LanternErrorCode.ProofRequired => (HttpStatusCode.Forbidden, "proof-required", "Code required", "This needs a code from your email. Ask for a new one."),
             LanternErrorCode.EmailNotSent => (HttpStatusCode.BadGateway, "email-not-sent", "Email not sent", "The email could not be sent. Try again in a minute."),
             LanternErrorCode.EmailNotVerified => (HttpStatusCode.Forbidden, "email-not-verified", "Email not verified", "The email on this Google account is not verified."),
-            LanternErrorCode.FamilyChanged => (HttpStatusCode.Conflict, "family-changed", "Family changed", "The family changed at the same moment; try again."),
             _ => throw new InvalidOperationException($"No problem mapping for {failure.Code}."),
         };
 }

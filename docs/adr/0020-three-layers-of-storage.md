@@ -1,5 +1,7 @@
 # Lantern stores each kind of data where it fits: Azure SQL, Cosmos DB and Blob
 
+**Amended by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** ADR-0021 records the SQL design. Table Storage is gone.
+
 Lantern held everything in Table Storage and Blob. A Child's whole Class was copied into the Family's own storage
 (ADR-0013), which made the 500-Family load test cost about Rs 680 and left a new Child waiting for a background copy.
 Family rows were held together by ETags, a commit-point row and hand-written sweeps.

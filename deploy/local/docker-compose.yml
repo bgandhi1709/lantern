@@ -17,6 +17,15 @@ services:
     ports:
       - "127.0.0.1:8091:8081"
 
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:11927f5edc5122658e90b3a80ee36e8aef779310bf771415c1d89271859c73fd
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: "Lantern-local-1"
+    ports:
+      - "127.0.0.1:14330:1433"
+
   auth-emulator:
     build: ./auth-emulator
     ports:
@@ -47,6 +56,8 @@ services:
     depends_on:
       azurite:
         condition: service_started
+      sql:
+        condition: service_started
       broker-topology:
         condition: service_completed_successfully
     environment:
@@ -56,13 +67,10 @@ services:
       Actions__RemoveFamilyQueue: remove-family
       Actions__ParkingQueue: parking
       Actions__RetryLimit: 2
-      Storage__ParentsTable: parents
-      Storage__FamiliesTable: families
-      Storage__ActionsTable: actions
-      Storage__ProgressTable: progress
       Storage__WorkspaceContainer: family
+      Sql__ConnectionString: "Server=sql,1433;Database=lantern;User Id=sa;Password=Lantern-local-1;Encrypt=True;TrustServerCertificate=True"
       Broker__Url: "amqp://guest:guest@lavinmq:5672"
-      Storage__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;TableEndpoint=http://azurite:10002/devstoreaccount1;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
+      Storage__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
 
   api:
     build:
@@ -75,6 +83,8 @@ services:
         condition: service_started
       cosmos:
         condition: service_started
+      sql:
+        condition: service_started
       broker-topology:
         condition: service_completed_successfully
     ports:
@@ -83,10 +93,11 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Kestrel__Certificates__Default__Path: /certs/local.lantern.api.crt
       Kestrel__Certificates__Default__KeyPath: /certs/local.lantern.api.key
-      Storage__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;TableEndpoint=http://azurite:10002/devstoreaccount1;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
+      Storage__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"
       Actions__Exchange: lantern.actions
       Local__SeedBoardMasters: "${LANTERN_SEED_BOARD_MASTERS:-true}"
       Cosmos__Endpoint: "http://cosmos:8081/"
+      Sql__ConnectionString: "Server=sql,1433;Database=lantern;User Id=sa;Password=Lantern-local-1;Encrypt=True;TrustServerCertificate=True"
       Broker__Url: "amqp://guest:guest@lavinmq:5672"
     volumes:
       - ./certs:/certs:ro

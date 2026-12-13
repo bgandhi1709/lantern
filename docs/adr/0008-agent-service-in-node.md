@@ -1,5 +1,7 @@
 # The agents run in a Node.js service with a read-only identity, called with a run id
 
+**Amended by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** The agent service has no SQL sign-in. It reads only the `content` container in Cosmos DB; a run's Family and Child data reach it through `Lantern.Api`, the only writer.
+
 Plan, Ask and Check agents run in `lantern-agents`, a Node.js + TypeScript (strict) app in its own Container App in the existing environment, with internal ingress only. It calls the Anthropic API directly through the official TypeScript SDK's Tool Runner, with Claude Haiku 4.5 and the Chapter as a cached prefix. `Lantern.Api` and `Lantern.Functions` remain the only writers.
 
 A caller authenticates with its managed identity (an Entra token for the agent service's app registration) and passes only a run id. `Lantern.Api` writes the run (Family, Child, Chapter, kind, state, expiry) before queueing it; the agent service loads it and refuses one that is expired, finished or from another caller. Tools read their scope from the run, so the model never sees or chooses a Family or Child id, and a prompt injection in a note cannot widen it. The service's identity has read-only data roles, scoped as tightly as the storage layout allows, and read access to its own Key Vault secret (the Anthropic key). The run id is the correlation id across the API, Service Bus, Functions, the agent service and Anthropic, and tokens are logged per run.

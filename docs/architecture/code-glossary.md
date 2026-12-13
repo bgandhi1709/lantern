@@ -13,7 +13,7 @@ are marked **(tested)**.
 The order a request travels, and the one place each concern lives:
 
 ```text
-HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / Store ─▶ UnitOfWork ─▶ Table / Blob
+HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / Store ─▶ Filter, UnitOfWork ─▶ Context ─▶ SQL / Blob
           │ maps Model ⇄ service model      │ records Action ─▶ Publisher ─▶ RabbitMqPublishingService ─▶ exchange
           ▼                                  ▼
    ProblemExceptionHandler            Validator, Normalizer
@@ -203,11 +203,11 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Repository** (`{Noun}Repository`, the root folder) **(tested: named after its model and entity)**
 - Meaning: stores one service model. Maps it to its entity and back (locked values pass through untouched), and applies the storage rules
-  that need atomicity (ETags, batches).
-- Base: `BaseRepository<{Noun}, {Noun}Entity>`; supply `RowKeyPrefix`, `RowKey(id)` and `IdOf(model)`, and override
-  only operations whose storage rules differ.
+  that need atomicity (a transaction, a row lock, a unique key).
+- Base: `BaseRepository<{Noun}, {Noun}Entity>`; supply `NotFoundCode` and `WithId(rows, id)`, and override
+  only operations whose storage rules differ. Every query starts from `Implicit(familyId)`, the Family filter.
 - Registered scoped in `RepositoryModule`, plus a forward from `IRepositoryBase<{Noun}>`.
-- Example: `ChildRepository` (the limit of six under the Family row's ETag), `FamilyRepository` (a multi-table commit).
+- Example: `ChildRepository` (the limit of six under a lock on the Family row), `FamilyRepository` (registration in one transaction).
 
 **Content repository** (`ContentRepository`, no base class) **(tested: the only Cosmos DB client holder)**
 - Meaning: reads the `content` container by id and partition, never by query, with the stream API, and deserializes through
@@ -219,23 +219,31 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
   reads (`ClassDocument.Manifest`). Example: `ClassDocument`.
 
 **Entity** (`{Noun}Entity`, `Entities/`) **(tested: internal)**
-- Meaning: the stored row shape. Derives `TableEntityBase`; personal text is a `{Field}Locked` string the phone locked. Internal, never returned.
+- Meaning: the stored row shape of one SQL table or view. A Family's row implements `IFamilyEntity`; personal text is
+  the string the phone locked, in an `_enc` column. Internal, never returned.
 
-**UnitOfWork** (`UnitOfWork<TEntity>`, `UnitOfWork/`) **(tested: the only `TableClient` holder)**
-- Meaning: the only class that sends table requests. One per entity type,
-  registered in `RepositoryModule`.
+**Context** (`LanternContext`, the root folder, internal) **(tested: held only by `UnitOfWork<TEntity>`)**
+- Meaning: the EF Core `DbContext`: tables, keys and the snake_case column names. Scoped. No query is written here.
+
+**UnitOfWork** (`UnitOfWork<TEntity>`, `UnitOfWork/`)
+- Meaning: the only class that holds the Context and sends SQL. One open generic, registered scoped in `RepositoryModule`.
+  It offers untracked queries (`EmptyQueryable`), adds, set-based updates and deletes, `TryAddAsync` (false on a
+  duplicate key), `TransactionAsync`, and `LockAsync(rows, column)`, which locks rows until the transaction ends by
+  writing a column to itself, so concurrent writers wait (refused outside a transaction).
+
+**Filter** (`BaseDataFilter<TEntity>`, `Filter/`) **(tested: every Family query goes through it)**
+- Meaning: the implicit Family filter. `Implicit(rows, familyId)` adds `family_id = @familyId` and refuses an empty id.
+  One open generic, singleton. The Family id is passed in, never read from the request, because Functions have no caller.
 
 **Store** (`{Noun}Store`) **(tested: the only Blob client holder)**
 - Meaning: the Blob counterpart of a repository. `WorkspaceStore` sweeps a Child's or a Family's Workspace prefix.
 
-**Ledger** (`ActionLedger`): the action ledger's table operations. `DoneBy` is a comma-separated list of subscriber names, changed with an ETag check and a retry on 412; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish.
+**Ledger** (`ActionLedger`): the `action_ledger` and `action_done` tables. A subscriber that finished adds its own `action_done` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
 
-**Progress repository** (`ProgressRepository`, no base class): the `progress` table's operations, for the rows that are not one per id: a Chapter's summary, Attempt and Check rows (ADR-0016). Like `ActionLedger` it is purpose-built, and it is the only holder of those three entities. Each change is one table transaction in the Family partition, retried when a race is lost.
-
-**RowKeyService** (`IRowKeyService`): every partition and row key. Keys are cipher context, so they are fixed in code.
+**Progress repository** (`ProgressRepository`, no base class): Attempts, Concepts done and Checks, and the `chapter_progress` view the Chapters list reads (ADR-0021). Purpose-built, like `ActionLedger`. Marking a Concept done and recording a Check lock the latest Attempt in a transaction.
 
 **Profile** (`RepositoryProfile`): the one Mapster `IRegister` for service model ⇄ entity. Only what is not by name goes
-here (the Board, stored as text; a row with no Board reads as CBSE).
+here (the Board, stored as text).
 
 **Attribute** (`{Meaning}Attribute`)
 - Meaning: declarative metadata a framework class reads by reflection, so the rule sits on the thing it describes
@@ -248,11 +256,9 @@ These are decided, not missing. Use the Lantern alternative.
 
 | Kind | What it would do | Lantern instead |
 |---|---|---|
-| `*Filter : BaseDataFilter<TEntity>` | An implicit tenant filter on every SQL query | The Family partition key: every read is already one partition |
 | `*Security : ServiceAccessControlBase<T>` | Per-model access checks before a save or remove | Family scope in `ServiceBase`. Add a `{Noun}Security` only when a rule goes beyond "same Family" (for example, Parent roles) |
 | `*Job` (Quartz) | Runs scheduled work | An event and a Function; no timers (D31) |
 | `*Middleware` | Handles HTTP pipeline concerns | ASP.NET's built-ins plus `ProblemExceptionHandler` |
-| `*Context` (EF `DbContext`) | Holds a SQL session | `UnitOfWork<TEntity>` |
 | `*Helper`, `*Utils` | Collects static helpers | An injected interface (CODING_STANDARDS.md: inversion of control) |
 
 When another conventional kind becomes necessary (`*Transformer`, `*Generator`, `*Converter`, `*Result`, `*Factory`),

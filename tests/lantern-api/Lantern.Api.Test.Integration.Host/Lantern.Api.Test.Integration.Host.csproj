@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\apps\lantern-api\Lantern.Api\Lantern.Api.csproj" />
+    <ProjectReference Include="..\..\..\apps\lantern-api\Lantern.Migrator\Lantern.Migrator.csproj" />
   </ItemGroup>
 
   <ItemGroup>

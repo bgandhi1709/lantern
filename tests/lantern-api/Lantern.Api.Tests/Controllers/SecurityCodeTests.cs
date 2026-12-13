@@ -7,11 +7,11 @@ using Lantern.Core.Constants;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class SecurityCodeTests(AzuriteFixture azurite) : IDisposable
+public sealed class SecurityCodeTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
     private const string VerifiedEmail = "parent@example.com";
 
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString);
 
     [Fact]
     public async Task Request_ForOneOfMyChildren_EmailsTheCodeToTheTokensVerifiedAddress_AndReturnsAChallengeWithoutTheCode()

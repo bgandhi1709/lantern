@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class ChaptersTests(AzuriteFixture azurite, CosmosFixture cosmos) : IDisposable
+public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
 {
     private const int UnloadedClass = 9;
     private const int UnknownSchemaClass = 6;
@@ -36,7 +36,7 @@ public sealed class ChaptersTests(AzuriteFixture azurite, CosmosFixture cosmos) 
         (new Subject("mathematics", "Mathematics", "maths", Mathematics.Length), Mathematics),
     ];
 
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString, cosmos.Settings);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString, cosmos.Settings);
 
     [Fact]
     public async Task Get_ASubjectOfAChildWhoseClassIsLoaded_ReturnsItsChaptersInBookOrderAsAPage_WithNoWorkspaceForThem()
@@ -277,8 +277,13 @@ public sealed class ChaptersTests(AzuriteFixture azurite, CosmosFixture cosmos) 
     {
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client, BoardType.Cbse, 7);
-        await StartAsync((child.FamilyId, Guid.NewGuid()), "gepr101", concepts: 2);
-        await StartAsync((Guid.NewGuid(), child.ChildId), "gepr101", concepts: 2);
+        (Guid FamilyId, Guid ChildId) sibling = (child.FamilyId, Guid.NewGuid());
+        (Guid FamilyId, Guid ChildId) namesake = (Guid.NewGuid(), child.ChildId);
+        foreach (var other in new[] { sibling, namesake })
+        {
+            await new SqlProbe(sql.ConnectionString).AddChildAsync(other.FamilyId, other.ChildId, 7);
+            await StartAsync(other, "gepr101", concepts: 2);
+        }
 
         var first = (await client.GetFromJsonAsync<JsonNode>(ChaptersOf(child, "english")))!["items"]![0]!;
 

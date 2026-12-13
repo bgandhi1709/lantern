@@ -1,14 +1,14 @@
-using Azure.Data.Tables;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using Lantern.Core.Configuration;
 using Lantern.Core.Repository;
 using Lantern.Core.Service;
 using Lantern.Core.Storage;
-using Lantern.Repository.Entities;
+using Lantern.Repository.Filter;
 using Lantern.Repository.UnitOfWork;
 using Mapster;
 using Microsoft.Azure.Cosmos;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -18,7 +18,6 @@ namespace Lantern.Repository;
 
 public static class RepositoryModule
 {
-    /// <summary>The storage account, a unit of work per entity, the repositories and the stores.</summary>
     public static IServiceCollection AddLanternRepository(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -29,14 +28,18 @@ public static class RepositoryModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.TryAddSingleton(serviceProvider =>
-        {
-            var options = Storage(serviceProvider);
+        services
+            .AddOptions<SqlOptions>()
+            .Bind(configuration.GetSection(SqlOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
-            return string.IsNullOrWhiteSpace(options.ConnectionString)
-                ? new TableServiceClient(new Uri(options.TableEndpoint), new DefaultAzureCredential())
-                : new TableServiceClient(options.ConnectionString);
-        });
+        services.AddDbContext<LanternContext>((serviceProvider, options) =>
+            options.UseSqlServer(serviceProvider.GetRequiredService<IOptions<SqlOptions>>().Value.ConnectionString)
+        );
+        services.TryAddScoped(typeof(IUnitOfWork<>), typeof(UnitOfWork<>));
+        services.TryAddSingleton(typeof(IBaseDataFilter<>), typeof(BaseDataFilter<>));
+
         services
             .AddOptions<CosmosOptions>()
             .Bind(configuration.GetSection(CosmosOptions.SectionName))
@@ -59,20 +62,11 @@ public static class RepositoryModule
                 : new BlobServiceClient(options.ConnectionString);
         });
 
-        AddUnitOfWork<FamilyEntity>(services, options => options.FamiliesTable);
-        AddUnitOfWork<ChildEntity>(services, options => options.FamiliesTable);
-        AddUnitOfWork<ParentEntity>(services, options => options.ParentsTable);
-        AddUnitOfWork<ActionEntity>(services, options => options.ActionsTable);
-        AddUnitOfWork<ChapterProgressEntity>(services, options => options.ProgressTable);
-        AddUnitOfWork<AttemptEntity>(services, options => options.ProgressTable);
-        AddUnitOfWork<CheckEntity>(services, options => options.ProgressTable);
-
-        services.TryAddSingleton<IRowKeyService, RowKeyService>();
         services.TryAddScoped<IFamilyRepository, FamilyRepository>();
         services.TryAddScoped<IChildRepository, ChildRepository>();
         services.TryAddScoped<IRepositoryBase<Core.Models.Child>>(serviceProvider => serviceProvider.GetRequiredService<IChildRepository>());
         services.TryAddScoped<IRepositoryBase<Core.Models.Family>>(serviceProvider => serviceProvider.GetRequiredService<IFamilyRepository>());
-        services.TryAddSingleton<IActionLedger, ActionLedger>();
+        services.TryAddScoped<IActionLedger, ActionLedger>();
         services.TryAddScoped<IProgressRepository, ProgressRepository>();
         services.TryAddScoped<IContentRepository>(serviceProvider =>
         {
@@ -95,16 +89,4 @@ public static class RepositoryModule
 
     private static StorageOptions Storage(IServiceProvider serviceProvider) =>
         serviceProvider.GetRequiredService<IOptions<StorageOptions>>().Value;
-
-    private static void AddUnitOfWork<TEntity>(IServiceCollection services, Func<StorageOptions, string> table)
-        where TEntity : class, ITableEntity, new() =>
-        services.TryAddSingleton<IUnitOfWork<TEntity>>(serviceProvider =>
-        {
-            var options = Storage(serviceProvider);
-
-            return new UnitOfWork<TEntity>(
-                serviceProvider.GetRequiredService<TableServiceClient>().GetTableClient(table(options)),
-                createTable: !string.IsNullOrWhiteSpace(options.ConnectionString)
-            );
-        });
 }

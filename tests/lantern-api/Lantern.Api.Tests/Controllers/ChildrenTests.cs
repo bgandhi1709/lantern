@@ -1,32 +1,27 @@
 using System.Net;
 using System.Net.Http.Json;
-using Azure.Data.Tables;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Lantern.Api.Models;
 using Lantern.Api.Services;
 using Lantern.Core.Actions;
 using Lantern.Core.Constants;
-using Lantern.Repository;
+using Lantern.Repository.Entities;
 using Lantern.Api.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
+public sealed class ChildrenTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
-    private static readonly RowKeyService KeyService = new();
-
     private static readonly int Year = DateTime.UtcNow.Year;
 
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString);
 
     private BlobContainerClient Blobs => azurite.CreateBlobClient().GetBlobContainerClient("family");
 
-    private TableClient Families => azurite.CreateClient().GetTableClient("families");
-
-    private TableClient Actions => azurite.CreateClient().GetTableClient("actions");
+    private SqlProbe Sql => new(sql.ConnectionString);
 
     private PendingActionResender Resender => factory.Services.GetRequiredService<PendingActionResender>();
 
@@ -50,7 +45,8 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
         var after = await MeAsync(client);
         Assert.Equal(["Aarav", "Diya", "Kavya"], after.Children.Select(c => c.Name));
         Assert.Equal(sentBefore, factory.Sender.Sent.Count);
-        Assert.Empty(await Actions.QueryAsync<TableEntity>(r => r.RowKey.CompareTo($"{after.FamilyId:N}") >= 0 && r.RowKey.CompareTo($"{after.FamilyId:N}~") < 0).ToListAsync());
+        var prefix = after.FamilyId.ToString("N");
+        Assert.Empty(await Sql.RowsAsync<ActionEntity>(r => r.ActionId.StartsWith(prefix)));
     }
 
     [Fact]
@@ -63,6 +59,18 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
         var again = await client.PostAsJsonAsync(ApiClientExtensions.Children, NewChild(id, "Kavya"));
 
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(3, (await MeAsync(client)).Children.Count);
+    }
+
+    [Fact]
+    public async Task Add_SameChildIdFiveTimesAtOnce_OneIs201_TheRestAre200_AndOneChildIsAdded()
+    {
+        using var client = await RegisteredAsync();
+        var id = Guid.NewGuid();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => client.PostAsJsonAsync(ApiClientExtensions.Children, NewChild(id, "Kavya"))));
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Created], responses.Select(response => response.StatusCode).Order());
         Assert.Equal(3, (await MeAsync(client)).Children.Count);
     }
 
@@ -162,13 +170,10 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
 
         await client.PostAsJsonAsync(ApiClientExtensions.Children, body);
 
-        var row = await Families.GetEntityAsync<TableEntity>(
-            KeyService.FamilyPartition((await MeAsync(client)).FamilyId),
-            KeyService.ChildRowKey(body.ChildId)
-        );
-        Assert.Equal(body.Name, row.Value.GetString("Name"));
-        Assert.Equal(body.School, row.Value.GetString("School"));
-        Assert.Equal(body.BirthYear, row.Value.GetString("BirthYear"));
+        var row = await ChildRowAsync((await MeAsync(client)).FamilyId, body.ChildId);
+        Assert.Equal(body.Name, row.Name);
+        Assert.Equal(body.School, row.School);
+        Assert.Equal(body.BirthYear, row.BirthYear);
     }
 
     [Fact]
@@ -246,9 +251,9 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
         Assert.Equal(HttpStatusCode.OK, given.StatusCode);
-        var row = await Families.GetEntityAsync<TableEntity>(KeyService.FamilyPartition(me.FamilyId), KeyService.ChildRowKey(child.ChildId));
-        Assert.Equal(name, row.Value.GetString("Name"));
-        Assert.Equal("locked-empty-school", row.Value.GetString("School"));
+        var row = await ChildRowAsync(me.FamilyId, child.ChildId);
+        Assert.Equal(name, row.Name);
+        Assert.Equal("locked-empty-school", row.School);
     }
 
     [Fact]
@@ -346,8 +351,7 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
         Assert.Empty(Removals);
         Assert.Equal(2, (await MeAsync(theirs)).Children.Count);
         Assert.Empty(await LedgerAsync(theirFamily.FamilyId));
-        var row = await Families.GetEntityAsync<TableEntity>(KeyService.FamilyPartition(theirFamily.FamilyId), KeyService.ChildRowKey(theirChild.ChildId));
-        Assert.Equal("Active", row.Value.GetString("Status"));
+        Assert.Equal("Active", (await ChildRowAsync(theirFamily.FamilyId, theirChild.ChildId)).Status);
     }
 
     [Fact]
@@ -477,18 +481,21 @@ public sealed class ChildrenTests(AzuriteFixture azurite) : IDisposable
         .Select(blob => blob.Name)
         .ToListAsync();
 
-    private async Task<List<TableEntity>> LedgerAsync(Guid familyId) =>
-        await Actions
-            .QueryAsync<TableEntity>(r => r.PartitionKey == nameof(ActionType.RemoveWorkspace) && r.RowKey.CompareTo($"{familyId:N}_") >= 0 && r.RowKey.CompareTo($"{familyId:N}`") < 0)
-            .ToListAsync();
+    private async Task<ChildEntity> ChildRowAsync(Guid familyId, Guid childId) =>
+        Assert.Single(await Sql.RowsAsync<ChildEntity>(row => row.FamilyId == familyId && row.ChildId == childId));
+
+    private async Task<List<ActionEntity>> LedgerAsync(Guid familyId)
+    {
+        var prefix = $"{familyId:N}_";
+
+        return await Sql.RowsAsync<ActionEntity>(r => r.ActionType == nameof(ActionType.RemoveWorkspace) && r.ActionId.StartsWith(prefix));
+    }
 
     private async Task AgeLedgerAsync(Guid familyId)
     {
-        foreach (var row in await LedgerAsync(familyId))
-        {
-            row["LastSentAt"] = DateTimeOffset.UtcNow.AddMinutes(-10);
-            await Actions.UpdateEntityAsync(row, row.ETag, TableUpdateMode.Merge);
-        }
+        var prefix = $"{familyId:N}_";
+        var aged = DateTimeOffset.UtcNow.AddMinutes(-10);
+        await Sql.ExecuteAsync($"UPDATE action_ledger SET last_sent_at = {aged} WHERE action_type = 'RemoveWorkspace' AND action_id LIKE {prefix + "%"}");
     }
 
     private static ChildAddModel NewChild(Guid id, string name, int classLevel = 1, string school = "locked-school") =>

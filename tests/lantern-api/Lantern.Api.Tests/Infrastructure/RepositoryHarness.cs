@@ -1,8 +1,9 @@
-using Azure.Data.Tables;
+using System.Collections.Concurrent;
 using Lantern.Core.Configuration;
 using Lantern.Core.Security;
 using Lantern.Repository;
 using Lantern.Repository.Entities;
+using Lantern.Repository.Filter;
 using Lantern.Repository.UnitOfWork;
 using Mapster;
 using MapsterMapper;
@@ -10,57 +11,84 @@ using Microsoft.Extensions.Options;
 
 namespace Lantern.Api.Tests.Infrastructure;
 
-// The real repositories over fresh Azurite tables.
 internal sealed class RepositoryHarness : IDisposable
 {
     private readonly IMapper mapper;
-    private readonly UnitOfWork<FamilyEntity> familyRows;
-    private readonly UnitOfWork<ChildEntity> childRows;
-    private readonly UnitOfWork<ParentEntity> parentRows;
-    private readonly UnitOfWork<ChapterProgressEntity> chapterProgressRows;
-    private readonly UnitOfWork<AttemptEntity> attemptRows;
-    private readonly UnitOfWork<CheckEntity> checkRows;
+    private readonly ConcurrentBag<LanternContext> contexts = [];
 
-    public RepositoryHarness(string connectionString, bool createTables = true, string parentsTable = null, string familiesTable = null)
+    public RepositoryHarness(string connectionString)
     {
-        var service = new TableServiceClient(connectionString);
-        Parents = service.GetTableClient(parentsTable ?? $"parents{Guid.NewGuid():N}");
-        Families = service.GetTableClient(familiesTable ?? $"families{Guid.NewGuid():N}");
-        Progress = service.GetTableClient($"progress{Guid.NewGuid():N}");
+        Sql = new SqlProbe(connectionString);
         Crypto = new CryptoService(Options.Create(new SecurityOptions { Key = TestSettings.SecurityKey }), TestServices.Json);
 
         var config = new TypeAdapterConfig();
         config.Apply(new RepositoryProfile());
         mapper = new Mapper(config);
-
-        familyRows = new UnitOfWork<FamilyEntity>(Families, createTables);
-        childRows = new UnitOfWork<ChildEntity>(Families, createTables);
-        parentRows = new UnitOfWork<ParentEntity>(Parents, createTables);
-        chapterProgressRows = new UnitOfWork<ChapterProgressEntity>(Progress, createTables);
-        attemptRows = new UnitOfWork<AttemptEntity>(Progress, createTables);
-        checkRows = new UnitOfWork<CheckEntity>(Progress, createTables);
     }
 
-    public static RowKeyService KeyService { get; } = new();
-
-    public TableClient Parents { get; }
-
-    public TableClient Families { get; }
-
-    public TableClient Progress { get; }
+    public SqlProbe Sql { get; }
 
     public CryptoService Crypto { get; }
 
-    public FamilyRepository FamilyRepository() =>
-        new(familyRows, parentRows, Crypto, mapper, KeyService);
+    public FamilyRepository FamilyRepository()
+    {
+        var context = NewContext();
 
-    public ChildRepository ChildRepository() =>
-        new(childRows, familyRows, mapper, KeyService);
+        return new(
+            new UnitOfWork<FamilyEntity>(context),
+            new UnitOfWork<ParentEntity>(context),
+            new UnitOfWork<ChildEntity>(context),
+            new BaseDataFilter<FamilyEntity>(),
+            new BaseDataFilter<ParentEntity>(),
+            Crypto,
+            mapper
+        );
+    }
 
-    public ProgressRepository ProgressRepository() =>
-        new(chapterProgressRows, attemptRows, checkRows, KeyService, TestServices.Json);
+    public ChildRepository ChildRepository()
+    {
+        var context = NewContext();
+
+        return new(new UnitOfWork<ChildEntity>(context), new UnitOfWork<FamilyEntity>(context), new BaseDataFilter<ChildEntity>(), new BaseDataFilter<FamilyEntity>(), mapper);
+    }
+
+    public ProgressRepository ProgressRepository()
+    {
+        var context = NewContext();
+
+        return new(
+            new UnitOfWork<ChapterProgressEntity>(context),
+            new UnitOfWork<ChapterAttemptEntity>(context),
+            new UnitOfWork<ConceptDoneEntity>(context),
+            new UnitOfWork<ChapterCheckEntity>(context),
+            new BaseDataFilter<ChapterProgressEntity>(),
+            new BaseDataFilter<ChapterAttemptEntity>(),
+            new BaseDataFilter<ConceptDoneEntity>(),
+            new BaseDataFilter<ChapterCheckEntity>(),
+            TestServices.Json
+        );
+    }
+
+    public ActionLedger ActionLedger()
+    {
+        var context = NewContext();
+
+        return new(new UnitOfWork<ActionEntity>(context), new UnitOfWork<ActionDoneEntity>(context));
+    }
 
     public void Dispose()
     {
+        foreach (var context in contexts)
+        {
+            context.Dispose();
+        }
+    }
+
+    private LanternContext NewContext()
+    {
+        var context = Sql.Context();
+        contexts.Add(context);
+
+        return context;
     }
 }

@@ -2,21 +2,26 @@ using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Models;
 using Lantern.Repository;
+using Lantern.Repository.Entities;
 
 namespace Lantern.Api.Tests.Storage;
 
 [Collection(ApiCollection.Name)]
-public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposable
+public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, IDisposable
 {
-    private static readonly Guid FamilyId = Guid.NewGuid();
-    private static readonly Guid ChildId = Guid.NewGuid();
+    private readonly Guid FamilyId = Guid.NewGuid();
+    private readonly Guid ChildId = Guid.NewGuid();
     private static readonly DateTimeOffset Day = new(2026, 10, 20, 17, 0, 0, TimeSpan.Zero);
 
-    private readonly RepositoryHarness harness = new(azurite.ConnectionString);
+    private readonly RepositoryHarness harness = new(sql.ConnectionString);
 
     private ProgressRepository Repository => harness.ProgressRepository();
 
-    private static ChapterRef NumberPlay => new(FamilyId, ChildId, 6, "gegp103");
+    private ChapterRef NumberPlay => new(FamilyId, ChildId, 6, "gegp103");
+
+    public async ValueTask InitializeAsync() => await ChildAsync(FamilyId, ChildId);
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
     public async Task ChaptersAsync_AChildWhoStartedNothing_ReturnsNoRows() =>
@@ -41,6 +46,30 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
 
         await Repository.StartAttemptAsync(NumberPlay, planId, 5, "v1", Day, CancellationToken.None);
         await Repository.StartAttemptAsync(NumberPlay, planId, 5, "v1", Day.AddMinutes(1), CancellationToken.None);
+
+        var chapter = Assert.Single(await Repository.ChaptersAsync(FamilyId, ChildId, 6, CancellationToken.None));
+        Assert.Equal(1, chapter.AttemptCount);
+    }
+
+    [Fact]
+    public async Task StartAttemptAsync_AnEarlierPlanSentAgainAfterANewOne_StartsNothing()
+    {
+        var first = Guid.NewGuid();
+        await Repository.StartAttemptAsync(NumberPlay, first, 5, "v1", Day, CancellationToken.None);
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 4, "v1", Day.AddDays(1), CancellationToken.None);
+
+        await Repository.StartAttemptAsync(NumberPlay, first, 5, "v1", Day.AddDays(2), CancellationToken.None);
+
+        var chapter = Assert.Single(await Repository.ChaptersAsync(FamilyId, ChildId, 6, CancellationToken.None));
+        Assert.Equal((2, 4), (chapter.AttemptCount, chapter.ConceptCount));
+    }
+
+    [Fact]
+    public async Task StartAttemptAsync_TheSamePlanFiveTimesAtOnce_StartsOneAttempt()
+    {
+        var planId = Guid.NewGuid();
+
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => Repository.StartAttemptAsync(NumberPlay, planId, 5, "v1", Day, CancellationToken.None)));
 
         var chapter = Assert.Single(await Repository.ChaptersAsync(FamilyId, ChildId, 6, CancellationToken.None));
         Assert.Equal(1, chapter.AttemptCount);
@@ -93,7 +122,7 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
 
     [Fact]
     public async Task MarkConceptDoneAsync_AChapterWithNoAttempt_IsRefused() =>
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.MarkConceptDoneAsync(NumberPlay, "c1", Day, CancellationToken.None));
+        await Errors.ThrowsAsync(LanternErrorCode.ChapterNotPlanned, () => Repository.MarkConceptDoneAsync(NumberPlay, "c1", Day, CancellationToken.None));
 
     [Fact]
     public async Task MarkConceptDoneAsync_MoreConceptsThanThePlanHas_IsRefused()
@@ -101,7 +130,7 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
         await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 1, "v1", Day, CancellationToken.None);
         await Repository.MarkConceptDoneAsync(NumberPlay, "c1", Day, CancellationToken.None);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.MarkConceptDoneAsync(NumberPlay, "c2", Day, CancellationToken.None));
+        await Errors.ThrowsAsync(LanternErrorCode.ConceptsAllDone, () => Repository.MarkConceptDoneAsync(NumberPlay, "c2", Day, CancellationToken.None));
     }
 
     [Fact]
@@ -142,6 +171,20 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
     }
 
     [Fact]
+    public async Task RecordCheckAsync_ACheckSentAgainAfterANewAttempt_CountsOnce()
+    {
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 5, "v1", Day, CancellationToken.None);
+        var checkId = Guid.NewGuid();
+        await Repository.RecordCheckAsync(NumberPlay, checkId, Day.AddDays(3), Marks(true, false), "v1", CancellationToken.None);
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 5, "v1", Day.AddDays(4), CancellationToken.None);
+
+        await Repository.RecordCheckAsync(NumberPlay, checkId, Day.AddDays(5), Marks(true, false), "v1", CancellationToken.None);
+
+        var history = await Repository.AttemptsAsync(NumberPlay, CancellationToken.None);
+        Assert.Equal([0, 1], history.Select(attempt => attempt.Checks.Count));
+    }
+
+    [Fact]
     public async Task RecordCheckAsync_ARetryInTheSameAttempt_IsAnotherCheck_AndTheLatestScoreIsTheRetry()
     {
         await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 5, "v1", Day, CancellationToken.None);
@@ -168,7 +211,7 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
 
     [Fact]
     public async Task RecordCheckAsync_AChapterWithNoAttempt_IsRefused() =>
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.RecordCheckAsync(NumberPlay, Guid.NewGuid(), Day, Marks(true), "v1", CancellationToken.None));
+        await Errors.ThrowsAsync(LanternErrorCode.ChapterNotPlanned, () => Repository.RecordCheckAsync(NumberPlay, Guid.NewGuid(), Day, Marks(true), "v1", CancellationToken.None));
 
     [Fact]
     public async Task RecordCheckAsync_ACheckWithNoQuestions_IsRefused()
@@ -220,6 +263,8 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
     public async Task AttemptsAsync_ReadsOnlyThatChapter_ThatChild_ThatFamily_AndThatClass()
     {
         var other = Guid.NewGuid();
+        await ChildAsync(FamilyId, other);
+        await ChildAsync(other, ChildId);
         await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
         await Repository.StartAttemptAsync(new ChapterRef(FamilyId, ChildId, 6, "gegp10"), Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
         await Repository.StartAttemptAsync(new ChapterRef(FamilyId, other, 6, "gegp103"), Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
@@ -243,9 +288,10 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
     }
 
     [Fact]
-    public async Task RemoveChildAsync_MoreRowsThanOneTransactionHolds_RemovesAllOfThemAndOnlyThatChilds()
+    public async Task RemovingTheChild_RemovesEveryProgressRowOfIt_AndOnlyThatChilds()
     {
         var sibling = Guid.NewGuid();
+        await ChildAsync(FamilyId, sibling);
         await Repository.StartAttemptAsync(new ChapterRef(FamilyId, sibling, 6, "gegp101"), Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
         foreach (var n in Enumerable.Range(1, 120))
         {
@@ -254,13 +300,26 @@ public sealed class ProgressRepositoryTests(AzuriteFixture azurite) : IDisposabl
             await Repository.RecordCheckAsync(chapter, Guid.NewGuid(), Day, Marks(true), "v1", CancellationToken.None);
         }
 
-        await Repository.RemoveChildAsync(FamilyId, ChildId, CancellationToken.None);
-        await Repository.RemoveChildAsync(FamilyId, ChildId, CancellationToken.None);
+        await harness.ChildRepository().RemoveAsync(FamilyId, ChildId, CancellationToken.None);
 
         Assert.Empty(await Repository.ChaptersAsync(FamilyId, ChildId, 6, CancellationToken.None));
         Assert.Empty(await Repository.AttemptsAsync(new ChapterRef(FamilyId, ChildId, 6, "ch001"), CancellationToken.None));
+        Assert.Empty(await harness.Sql.RowsAsync<ChapterCheckEntity>(row => row.ChildId == ChildId));
         Assert.Single(await Repository.ChaptersAsync(FamilyId, sibling, 6, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task AnotherFamilysProgress_IsNeverReturned()
+    {
+        await Repository.StartAttemptAsync(NumberPlay, Guid.NewGuid(), 3, "v1", Day, CancellationToken.None);
+        var stranger = new ChapterRef(Guid.NewGuid(), ChildId, 6, "gegp103");
+
+        Assert.Empty(await Repository.ChaptersAsync(stranger.FamilyId, ChildId, 6, CancellationToken.None));
+        Assert.Null(await Repository.ChapterAsync(stranger, CancellationToken.None));
+        Assert.Empty(await Repository.AttemptsAsync(stranger, CancellationToken.None));
+    }
+
+    private Task ChildAsync(Guid familyId, Guid childId) => harness.Sql.AddChildAsync(familyId, childId, 6);
 
     public void Dispose() => harness.Dispose();
 }

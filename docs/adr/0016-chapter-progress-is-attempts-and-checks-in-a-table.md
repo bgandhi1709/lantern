@@ -1,5 +1,7 @@
 # A Chapter's progress is its Attempts and Checks, kept in a `progress` table, and its state is derived
 
+**Replaced by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** Attempts, Concepts done and Checks are SQL tables, and the summary row became the `chapter_progress` view. The derived states and the idempotency rules here still hold. The rest of this record is history.
+
 A Parent can plan a Chapter again after a Check, and retry the Check once the Child is prepared. Every go at it has to be kept with its marks, for diagnostics later, and the Chapters list has to say where each Chapter stands without opening anything else. This ADR records where that lives. It replaces D22's idea of "Class-prefixed rows in the Child's History partition" for Chapter progress, and #88's "progress is kept in the Child's History". It changes nothing about the Workspace blobs (ADR-0002, ADR-0013).
 
 ## Decision

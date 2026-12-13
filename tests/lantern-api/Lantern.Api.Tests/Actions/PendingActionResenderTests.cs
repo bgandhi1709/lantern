@@ -5,6 +5,7 @@ using Lantern.Core.Actions;
 using Lantern.Core.Configuration;
 using Lantern.Core.Constants;
 using Lantern.Core.Repository;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -33,8 +34,7 @@ public sealed class PendingActionResenderTests
         };
         ActivitySource.AddActivityListener(listener);
         var resender = new PendingActionResender(
-            ledger.Object,
-            Mock.Of<IActionPublisher>(),
+            Scopes(ledger.Object),
             Options.Create(new ActionOptions { Exchange = "exchange", ResendAfter = TimeSpan.FromMinutes(5), ResendConfirmedAfter = TimeSpan.FromHours(1) }),
             TimeProvider.System,
             NullLogger<PendingActionResender>.Instance
@@ -54,8 +54,7 @@ public sealed class PendingActionResenderTests
         var ledger = new Mock<IActionLedger>();
         ledger.Setup(l => l.ResendableAsync(It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         var resender = new PendingActionResender(
-            ledger.Object,
-            Mock.Of<IActionPublisher>(),
+            Scopes(ledger.Object),
             Options.Create(new ActionOptions { Exchange = "exchange", ResendAfter = TimeSpan.FromMinutes(5), ResendConfirmedAfter = TimeSpan.FromHours(1), DoneExpiry = TimeSpan.FromHours(12) }),
             clock,
             NullLogger<PendingActionResender>.Instance
@@ -69,4 +68,11 @@ public sealed class PendingActionResenderTests
             Times.Once
         );
     }
+
+    private static IServiceScopeFactory Scopes(IActionLedger ledger) =>
+        new ServiceCollection()
+            .AddScoped(_ => ledger)
+            .AddScoped(_ => Mock.Of<IActionPublisher>())
+            .BuildServiceProvider()
+            .GetRequiredService<IServiceScopeFactory>();
 }

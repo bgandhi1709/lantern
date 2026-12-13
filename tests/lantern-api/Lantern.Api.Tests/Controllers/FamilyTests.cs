@@ -4,7 +4,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Azure;
-using Azure.Data.Tables;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Lantern.Api.Models;
@@ -13,6 +12,7 @@ using Lantern.Core.Actions;
 using Lantern.Core.Constants;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
+using Lantern.Repository.Entities;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -20,17 +20,13 @@ using Moq;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class FamilyTests(AzuriteFixture azurite) : IDisposable
+public sealed class FamilyTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString);
 
     private BlobContainerClient Blobs => azurite.CreateBlobClient().GetBlobContainerClient("family");
 
-    private TableClient Families => azurite.CreateClient().GetTableClient("families");
-
-    private TableClient Parents => azurite.CreateClient().GetTableClient("parents");
-
-    private TableClient Actions => azurite.CreateClient().GetTableClient("actions");
+    private SqlProbe Sql => new(sql.ConnectionString);
 
     private IReadOnlyList<ActionMessage> Erasures => [.. factory.Sender.Sent.Where(m => m.Type == ActionType.RemoveFamily)];
 
@@ -247,17 +243,12 @@ public sealed class FamilyTests(AzuriteFixture azurite) : IDisposable
         var body = ValidBody();
         await client.RegisterAsync(body);
 
-        var stored = new List<string>();
-        foreach (var tableName in new[] { "parents", "families" })
-        {
-            var table = new TableServiceClient(azurite.ConnectionString).GetTableClient(tableName);
-            await foreach (var entity in table.QueryAsync<TableEntity>())
-            {
-                stored.Add(entity.PartitionKey);
-                stored.Add(entity.RowKey);
-                stored.AddRange(entity.Select(pair => pair.Value).OfType<string>());
-            }
-        }
+        List<string> stored =
+        [
+            .. await Sql.StringsOfAsync<FamilyEntity>(),
+            .. await Sql.StringsOfAsync<ParentEntity>(),
+            .. await Sql.StringsOfAsync<ChildEntity>(),
+        ];
 
         foreach (var sent in new[]
         {
@@ -285,7 +276,8 @@ public sealed class FamilyTests(AzuriteFixture azurite) : IDisposable
         var family = await response.Content.ReadFromJsonAsync<FamilyModel>();
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.DoesNotContain(factory.Sender.Sent, m => m.Id.StartsWith(family!.FamilyId.ToString("N"), StringComparison.Ordinal));
-        Assert.Empty(await Actions.QueryAsync<TableEntity>(row => row.RowKey.CompareTo($"{family!.FamilyId:N}") >= 0 && row.RowKey.CompareTo($"{family.FamilyId:N}~") < 0).ToListAsync());
+        var prefix = family!.FamilyId.ToString("N");
+        Assert.Empty(await Sql.RowsAsync<ActionEntity>(row => row.ActionId.StartsWith(prefix)));
     }
 
     [Fact]
@@ -392,14 +384,14 @@ public sealed class FamilyTests(AzuriteFixture azurite) : IDisposable
         return client;
     }
 
-    private async Task<List<TableEntity>> RowsAsync(Guid familyId) =>
-        await Families.QueryAsync<TableEntity>(row => row.PartitionKey == familyId.ToString()).ToListAsync();
+    private async Task<List<ParentEntity>> ProfilesAsync(Guid familyId) => await Sql.RowsAsync<ParentEntity>(row => row.FamilyId == familyId);
 
-    private async Task<List<TableEntity>> ProfilesAsync(Guid familyId) =>
-        await Parents.QueryAsync<TableEntity>(row => row.GetGuid("FamilyId") == familyId).ToListAsync();
+    private async Task<List<ActionEntity>> LedgerAsync(Guid familyId)
+    {
+        var id = familyId.ToString("N");
 
-    private async Task<List<TableEntity>> LedgerAsync(Guid familyId) =>
-        await Actions.QueryAsync<TableEntity>(row => row.PartitionKey == nameof(ActionType.RemoveFamily) && row.RowKey == familyId.ToString("N")).ToListAsync();
+        return await Sql.RowsAsync<ActionEntity>(row => row.ActionType == nameof(ActionType.RemoveFamily) && row.ActionId == id);
+    }
 
     private async Task<List<string>> BlobNamesAsync(string prefix) =>
         await Blobs.GetBlobsAsync(BlobTraits.None, BlobStates.None, prefix, CancellationToken.None).Select(blob => blob.Name).ToListAsync();

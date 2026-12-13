@@ -3,13 +3,14 @@ targetScope = 'resourceGroup'
 @description('Environment name. Every name below is derived from it: uat gives lanternuat, id-lantern-uat and so on.')
 param environmentName string
 
-@description('Table names, passed to both apps. Add only; a renamed table is a new, empty one.')
-param tables {
-  parents: string
-  families: string
-  actions: string
-  progress: string
+@description('Azure SQL for Family data (ADR-0021). One database on the free offer: it pauses when the month\'s free limit runs out instead of billing. The schema is applied by Lantern.Migrator in the release, never by the apps.')
+param sql {
+  database: string
+  autoPauseDelayMinutes: int
 }
+
+@description('Client id of the identity that deploys: the SQL server\'s only admin, Entra sign-in only. The release passes the GitHub variable AZURE_CLIENT_ID.')
+param sqlAdminClientId string
 
 @description('Blob containers. `workspaces` holds every Child\'s Workspace and is passed to both apps; `ncert` and `ssc` hold each Board\'s refined corpus.')
 param containers {
@@ -109,11 +110,11 @@ var insightsSecret = { name: 'appinsights-connection-string', value: insights.pr
 
 // Names both apps read, each from the resource that owns it.
 var sharedEnv = [
-  { name: 'Storage__ParentsTable', value: tables.parents }
-  { name: 'Storage__FamiliesTable', value: tables.families }
-  { name: 'Storage__ActionsTable', value: tables.actions }
-  { name: 'Storage__ProgressTable', value: tables.progress }
   { name: 'Storage__WorkspaceContainer', value: containers.workspaces }
+  {
+    name: 'Sql__ConnectionString'
+    value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${sql.database};Authentication=Active Directory Managed Identity;User Id=${identity.properties.clientId};Encrypt=True'
+  }
 ]
 
 // Created once by bootstrap.sh with its roles. The template only reads it.
@@ -214,14 +215,6 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     allowSharedKeyAccess: false
   }
 
-  resource tableService 'tableServices' = {
-    name: 'default'
-
-    resource table 'tables' = [for table in items(tables): {
-      name: table.value
-    }]
-  }
-
   resource blobService 'blobServices' = {
     name: 'default'
 
@@ -256,6 +249,49 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
       properties: {
         publicAccess: 'None'
       }
+    }
+  }
+}
+
+resource sqlServer 'Microsoft.Sql/servers@2023-08-01' = {
+  name: 'sql-${name}'
+  location: location
+  properties: {
+    minimalTlsVersion: '1.2'
+    publicNetworkAccess: 'Enabled'
+    administrators: {
+      administratorType: 'ActiveDirectory'
+      azureADOnlyAuthentication: true
+      principalType: 'Application'
+      login: 'lantern-deploy'
+      sid: sqlAdminClientId
+      tenantId: tenant().tenantId
+    }
+  }
+
+  resource azureServices 'firewallRules' = {
+    name: 'AllowAllWindowsAzureIps'
+    properties: {
+      startIpAddress: '0.0.0.0'
+      endIpAddress: '0.0.0.0'
+    }
+  }
+
+  resource database 'databases' = {
+    name: sql.database
+    location: location
+    sku: {
+      name: 'GP_S_Gen5'
+      tier: 'GeneralPurpose'
+      family: 'Gen5'
+      capacity: 2
+    }
+    properties: {
+      useFreeLimit: true
+      freeLimitExhaustionBehavior: 'AutoPause'
+      autoPauseDelay: sql.autoPauseDelayMinutes
+      minCapacity: json('0.5')
+      maxSizeBytes: 34359738368
     }
   }
 }
@@ -382,7 +418,6 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
             // The user-assigned identity is ambiguous to DefaultAzureCredential without this.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'Firebase__ProjectId', value: firebaseProjectId }
-            { name: 'Storage__TableEndpoint', value: storage.properties.primaryEndpoints.table }
             { name: 'Storage__BlobEndpoint', value: storage.properties.primaryEndpoints.blob }
             { name: 'Cosmos__Endpoint', value: cosmosAccount.properties.documentEndpoint }
             { name: 'Cosmos__Database', value: cosmos.database }
@@ -441,7 +476,6 @@ resource functionsApp 'Microsoft.App/containerApps@2025-01-01' = {
           env: concat(sharedEnv, [
             // The user-assigned identity is ambiguous to DefaultAzureCredential without this.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
-            { name: 'Storage__TableEndpoint', value: storage.properties.primaryEndpoints.table }
             { name: 'Storage__BlobEndpoint', value: storage.properties.primaryEndpoints.blob }
             // The Functions host keeps its own state in the storage account.
             { name: 'AzureWebJobsStorage__accountName', value: storage.name }
@@ -490,3 +524,5 @@ resource functionsApp 'Microsoft.App/containerApps@2025-01-01' = {
 }
 
 output url string = 'https://${app.properties.configuration.ingress.fqdn}'
+output sqlServerName string = sqlServer.name
+output sqlServerHost string = sqlServer.properties.fullyQualifiedDomainName

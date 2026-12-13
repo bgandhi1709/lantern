@@ -9,11 +9,11 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Lantern.Functions.Tests;
 
 [Collection(FunctionsCollection.Name)]
-public sealed class FanOutTests(AzuriteFixture azurite) : IDisposable
+public sealed class FanOutTests(AzuriteFixture azurite, SqlFixture sql) : IDisposable
 {
     private const string Outsider = "a-third-subscriber";
 
-    private readonly FunctionsHost host = new(azurite.ConnectionString);
+    private readonly FunctionsHost host = new(azurite.ConnectionString, sql.ConnectionString);
 
     private IActionLedger Ledger => host.Services.GetRequiredService<IActionLedger>();
 

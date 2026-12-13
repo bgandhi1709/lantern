@@ -8,12 +8,14 @@ COPY libs/Lantern.Core/Lantern.Core.csproj libs/Lantern.Core/
 COPY libs/Lantern.Repository/Lantern.Repository.csproj libs/Lantern.Repository/
 COPY libs/Lantern.Base/Lantern.Base.csproj libs/Lantern.Base/
 COPY apps/lantern-api/Lantern.Api/Lantern.Api.csproj apps/lantern-api/Lantern.Api/
+COPY apps/lantern-api/Lantern.Migrator/Lantern.Migrator.csproj apps/lantern-api/Lantern.Migrator/
 COPY tests/lantern-api/Lantern.Api.Test.Integration.Host/Lantern.Api.Test.Integration.Host.csproj tests/lantern-api/Lantern.Api.Test.Integration.Host/
 RUN dotnet restore tests/lantern-api/Lantern.Api.Test.Integration.Host/Lantern.Api.Test.Integration.Host.csproj
 
 COPY .editorconfig ./
 COPY libs libs
 COPY apps/lantern-api/Lantern.Api apps/lantern-api/Lantern.Api
+COPY apps/lantern-api/Lantern.Migrator apps/lantern-api/Lantern.Migrator
 COPY tests/lantern-api/Lantern.Api.Test.Integration.Host tests/lantern-api/Lantern.Api.Test.Integration.Host
 RUN dotnet publish tests/lantern-api/Lantern.Api.Test.Integration.Host/Lantern.Api.Test.Integration.Host.csproj -c Release --no-restore -o /out
 

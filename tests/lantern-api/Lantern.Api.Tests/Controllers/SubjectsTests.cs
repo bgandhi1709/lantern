@@ -11,7 +11,7 @@ using Lantern.Core.Models;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class SubjectsTests(AzuriteFixture azurite, CosmosFixture cosmos) : IDisposable
+public sealed class SubjectsTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
 {
     private const int UnloadedClass = 9;
     private const int UnknownSchemaClass = 6;
@@ -30,7 +30,7 @@ public sealed class SubjectsTests(AzuriteFixture azurite, CosmosFixture cosmos) 
         Loaded("environmental-studies", "Environmental Studies", "evs", "ssc3-evs1", 25),
     ];
 
-    private readonly LanternApiFactory factory = new(azurite.ConnectionString, cosmos.Settings);
+    private readonly LanternApiFactory factory = new(azurite.ConnectionString, sql.ConnectionString, cosmos.Settings);
 
     private BlobContainerClient Family => azurite.CreateBlobClient().GetBlobContainerClient(TestSettings.WorkspaceContainer);
 

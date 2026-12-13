@@ -1,7 +1,9 @@
 namespace Lantern.Repository.Entities;
 
-internal sealed class CheckEntity : TableEntityBase
+internal sealed class ChapterCheckEntity : IFamilyEntity
 {
+    public Guid FamilyId { get; set; }
+
     public Guid ChildId { get; set; }
 
     public int ClassLevel { get; set; }
@@ -16,9 +18,9 @@ internal sealed class CheckEntity : TableEntityBase
 
     public DateTimeOffset TakenAt { get; set; }
 
-    public int Right { get; set; }
+    public int RightCount { get; set; }
 
-    public int Of { get; set; }
+    public int OfCount { get; set; }
 
     public string Results { get; set; }
 

@@ -8,8 +8,7 @@ using Microsoft.Extensions.Options;
 namespace Lantern.Api.Services;
 
 internal sealed class PendingActionResender(
-    IActionLedger ledger,
-    IActionPublisher publisher,
+    IServiceScopeFactory scopes,
     IOptions<ActionOptions> options,
     TimeProvider clock,
     ILogger<PendingActionResender> logger
@@ -29,7 +28,6 @@ internal sealed class PendingActionResender(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // The ledger itself failed (for example, the table is unreachable): the next start tries again.
             Log.ActionResendFailed(logger, ex.GetType().Name);
         }
     }
@@ -37,18 +35,24 @@ internal sealed class PendingActionResender(
     internal async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        await ledger.ExpireDoneAsync(now - options.Value.DoneExpiry, cancellationToken);
+        IReadOnlyList<ActionMessage> resendable;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var ledger = scope.ServiceProvider.GetRequiredService<IActionLedger>();
+            await ledger.ExpireDoneAsync(now - options.Value.DoneExpiry, cancellationToken);
+            resendable = await ledger.ResendableAsync(now - options.Value.ResendAfter, now - options.Value.ResendConfirmedAfter, cancellationToken);
+        }
 
         await Parallel.ForEachAsync(
-            await ledger.ResendableAsync(now - options.Value.ResendAfter, now - options.Value.ResendConfirmedAfter, cancellationToken),
+            resendable,
             new ParallelOptions { MaxDegreeOfParallelism = MaxParallelSends, CancellationToken = cancellationToken },
             async (message, token) =>
             {
-                // A new trace per resend, linked to the request that recorded the action: that request is long finished.
                 ActivityLink[] links = ActivityContext.TryParse(message.TraceParent, null, out var original) ? [new ActivityLink(original)] : [];
                 using var activity = Source.StartActivity("ResendAction", ActivityKind.Internal, parentContext: default, links: links);
 
-                await publisher.SendAsync(message, token);
+                await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<IActionPublisher>().SendAsync(message, token);
             }
         );
     }

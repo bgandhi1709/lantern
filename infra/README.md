@@ -2,7 +2,7 @@
 
 Base infrastructure for Lantern, environment `uat`, deployed into the existing `rg-lantern-dev`
 (Central India). One file, `main.bicep`; the environment is in `params/lantern.uat.bicepparam`.
-It creates the Container App fully wired (Firebase project id, storage table endpoint, the
+It creates the Container App fully wired (Firebase project id, the SQL connection string, the
 `security-key` secret from Key Vault) but on a
 placeholder image; the API release sets the real image and port (`.github/workflows/api.yml`),
 nothing else.
@@ -14,8 +14,7 @@ infra/bootstrap.sh rg-lantern-dev uat
 ```
 
 Needs Owner or User Access Administrator on the resource group. Safe to run again. It creates the
-identity `id-lantern-uat`, the Key Vault `kv-lantern-uat`, the roles the identity needs (Storage Table
-Data Contributor, Storage Blob Data Contributor, Storage Blob Data Owner (the Functions host's own state) and Monitoring Metrics Publisher (telemetry export) on the resource group, Key Vault Secrets User on the vault),
+identity `id-lantern-uat`, the Key Vault `kv-lantern-uat`, the roles the identity needs (Storage Blob Data Contributor, Storage Blob Data Owner (the Functions host's own state) and Monitoring Metrics Publisher (telemetry export) on the resource group, Key Vault Secrets User on the vault),
 a Storage Blob Data Contributor role on the resource group for whoever uploads the Board content, with a third argument (the deploy app's client id, the GitHub variable `AZURE_CLIENT_ID`) Key Vault Secrets User on the `amqp-url` secret alone for the deploy identity, the secret `security-key`, only if missing, and the secret `amqp-url` as a placeholder, only if missing.
 
 **`security-key` derives the uid hash key. Rotating it makes every registration unreadable.**
@@ -45,15 +44,15 @@ az deployment group create  -g rg-lantern-dev -f infra/main.bicep -p infra/param
 
 Re-run `bootstrap.sh` with the deploy client id before the first release that applies the broker topology (`infra/bootstrap.sh rg-lantern-dev uat <AZURE_CLIENT_ID>`), once the real `amqp-url` is set. The release preflight fails with the fix if a role is missing.
 
-The deploying account needs Contributor only. It creates the storage account `lanternuat` with the tables
-`parents`, `families`, `actions` (the action ledger) and `progress` (each Child's Chapter Attempts and Checks), the private `family` blob container (every Child's Workspace, a folder per Class; blob soft delete and versioning are off, so a deleted Child's files really go), the private `ncert` and `ssc` blob containers (each Board's Books, ready to read; layout in
+The deploying account needs Contributor only. It creates the Azure SQL server `sql-lantern-uat` with the database `lantern` on the free offer (paused, not billed, when the month's free limit runs out; Entra sign-in only, the deploy identity as admin; [ADR-0021](../docs/adr/0021-family-data-in-azure-sql.md)), the storage account `lanternuat` with the private `family` blob container (every Child's Workspace, a folder per Class; blob soft delete and versioning are off, so a deleted Child's files really go), the private `ncert` and `ssc` blob containers (each Board's Books, ready to read; layout in
 [`docs/architecture/contracts`](../docs/architecture/contracts/README.md)), a Log Analytics workspace with a retention and a daily ingestion cap from the bicepparam, a workspace-based Application Insights `appi-lantern-uat` (no ingestion key: both apps sign in with the identity; its connection string reaches them as the secret ref `appinsights-connection-string`), and the Container
 Apps environment with two apps (each 0 to 1 replica, the identity attached): the API `ca-lantern-uat`, and `ca-lantern-uat-functions`, which runs `Lantern.Functions` with no ingress and is woken by one KEDA `rabbitmq` rule per subscriber queue when a message arrives ([ADR-0018](../docs/adr/0018-actions-are-published-and-subscribed-on-cloudamqp.md)). All names come from
 `environmentName`. The template reads the identity and the Key Vault by name and wires the app's
-settings: `Firebase__ProjectId` (a param, not a secret), `Storage__TableEndpoint` and `Storage__BlobEndpoint` (read from the
+settings: `Firebase__ProjectId` (a param, not a secret), `Sql__ConnectionString` (the server, with the identity as user), `Storage__BlobEndpoint` (read from the
 storage account), `Broker__Url` (the `amqp-url` Key Vault secret ref), `Actions__Exchange` (read by both apps) and `Actions__RemoveWorkspaceQueue` and `Actions__RemoveFamilyQueue` (the Functions app's triggers), `Security__Key` (a Key Vault secret reference), and `AZURE_CLIENT_ID` (the identity's client id, needed since
-`DefaultAzureCredential` can't otherwise tell which user-assigned identity to use). Every name and tuning value (tables, the Workspace container, the Key Vault secret name, the exchange and queue names, each app's size and scale, the children rate limit, the action resend delays and the expiry of finished actions) is written once in `params/lantern.<env>.bicepparam`; the template passes each to the apps as an env var and `bootstrap.sh` reads the Key Vault secret name from the same file, so nothing environment-specific is hard-coded in the apps (D36). Add tables, never
-rename one.
+`DefaultAzureCredential` can't otherwise tell which user-assigned identity to use). Every name and tuning value (the SQL database, the Workspace container, the Key Vault secret name, the exchange and queue names, each app's size and scale, the children rate limit, the action resend delays and the expiry of finished actions) is written once in `params/lantern.<env>.bicepparam`; the template passes each to the apps as an env var and `bootstrap.sh` reads the Key Vault secret name from the same file, so nothing environment-specific is hard-coded in the apps (D36).
+
+The release migrates the database with `infra/migrate-sql.sh` before the template puts the new images live, so new code never meets an old schema, and once more after it (on the first release the server only exists then; later it changes nothing). The script lets the runner's address through the SQL firewall, runs `Lantern.Migrator` as the deploy identity (the numbered scripts in `Lantern.Migrator/Scripts`, then read and write for `id-lantern-uat`), prints how long the first connection took (the wake from pause) and removes the rule. The GitHub variable `AZURE_CLIENT_ID` is also the SQL admin (`SQL_ADMIN_CLIENT_ID` in the workflow). Only one free database is allowed per subscription.
 
 The release sets the real images and the API's port by deploying this template with them (`CONTAINER_IMAGE` for the API,
 `FUNCTIONS_IMAGE` for the Functions app). Until then the params file uses a placeholder image on port 80 for both. A release passes the new
