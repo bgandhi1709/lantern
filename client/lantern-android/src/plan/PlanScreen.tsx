@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { tapped } from '../shared/analytics';
 import { PlanView } from './PlanView';
@@ -14,6 +14,23 @@ type Props = {
 export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props) {
   const plan = usePlan(childId, chapterId);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [switchFailed, setSwitchFailed] = useState(false);
+  const switching = useRef(false);
+
+  const pickChild = async (id: string) => {
+    setSheetOpen(false);
+    if (id === childId || switching.current) return;
+    switching.current = true;
+    setSwitchFailed(false);
+    try {
+      await plan.switchChild(id);
+      onBack();
+    } catch {
+      setSwitchFailed(true);
+    } finally {
+      switching.current = false;
+    }
+  };
 
   return (
     <PlanView
@@ -26,12 +43,8 @@ export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props)
       onOpenConcept={tapped('open-concept', onOpenConcept)}
       onOpenSheet={() => setSheetOpen(true)}
       onCloseSheet={() => setSheetOpen(false)}
-      onPickChild={tapped('switch-child', async (id: string) => {
-        setSheetOpen(false);
-        if (id === childId) return;
-        await plan.switchChild(id);
-        onBack();
-      })}
+      switchFailed={switchFailed}
+      onPickChild={(id: string) => tapped('switch-child', pickChild)(id)}
       onTryAgain={plan.retry}
     />
   );

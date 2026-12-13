@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { fn } from 'storybook/test';
 
+import { LookProvider } from '../shared/theme';
+
 import { lessonPages } from './lessonPages';
 import { LessonView } from './LessonView';
 import { LONG_PLAN, SHARING_PLAN } from '../test/planFixtures';
@@ -46,4 +48,23 @@ export const Loading: Story = { args: { status: 'loading', concept: null, pages:
 export const Failed: Story = { args: { status: 'failed', concept: null, pages: [] } };
 export const LongLabels: Story = {
   args: { concept: LONG_PLAN.concepts[0], pages: lessonPages(LONG_PLAN.concepts[0]), page: 1 },
+};
+export const Dark: Story = {
+  decorators: [
+    (Story) => (
+      <LookProvider appearance={{ theme: 'dark', textSize: 'default', colourScheme: 'teal' }}>
+        <Story />
+      </LookProvider>
+    ),
+  ],
+};
+export const LargestText: Story = {
+  args: { page: 1 },
+  decorators: [
+    (Story) => (
+      <LookProvider appearance={{ theme: 'light', textSize: 'largest', colourScheme: 'teal' }}>
+        <Story />
+      </LookProvider>
+    ),
+  ],
 };

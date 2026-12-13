@@ -30,6 +30,17 @@ internal sealed class FamilyCache
         }
     }
 
+    public void Touch(string classKey, string planKey)
+    {
+        lock (gate)
+        {
+            if (plansByClass.TryGetValue(classKey, out var plans) && plans.Remove(planKey))
+            {
+                plans.AddFirst(planKey);
+            }
+        }
+    }
+
     public void Drop(string classKey, string planKey)
     {
         lock (gate)

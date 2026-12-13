@@ -1,7 +1,13 @@
+using Lantern.Core.Constants;
+
 namespace Lantern.Core.Models;
 
-public sealed class ChapterPlan(ChapterPlace place, int classLevel, IReadOnlyList<PlanConcept> concepts)
+public sealed class ChapterPlan(BoardType board, ChapterPlace place, int classLevel, IReadOnlyList<PlanConcept> concepts)
 {
+    public BoardType Board { get; } = board;
+
+    public string BookId { get; } = place.Chapter.BookId;
+
     public string ChapterId { get; } = place.Chapter.ChapterId;
 
     public int Number { get; } = place.Number;

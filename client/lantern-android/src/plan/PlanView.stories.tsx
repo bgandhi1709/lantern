@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { fn } from 'storybook/test';
 
+import { LookProvider } from '../shared/theme';
+
 import { LONG_PLAN, SHARING_PLAN } from '../test/planFixtures';
 import { PlanView } from './PlanView';
 
@@ -15,6 +17,7 @@ const meta = {
     activeChild: AARYA,
     switcherChildren: [AARYA, { id: 'rohan', name: 'Rohan', classLevel: 3 }],
     sheetOpen: false,
+    switchFailed: false,
     onBack: fn(),
     onOpenConcept: fn(),
     onOpenSheet: fn(),
@@ -34,3 +37,22 @@ export const Failed: Story = { args: { status: 'failed', plan: null } };
 export const NoPlan: Story = { args: { status: 'no-plan', plan: null } };
 export const SwitcherOpen: Story = { args: { sheetOpen: true } };
 export const LongLabels: Story = { args: { plan: LONG_PLAN } };
+export const SwitchFailed: Story = { args: { switchFailed: true } };
+export const Dark: Story = {
+  decorators: [
+    (Story) => (
+      <LookProvider appearance={{ theme: 'dark', textSize: 'default', colourScheme: 'teal' }}>
+        <Story />
+      </LookProvider>
+    ),
+  ],
+};
+export const LargestText: Story = {
+  decorators: [
+    (Story) => (
+      <LookProvider appearance={{ theme: 'light', textSize: 'largest', colourScheme: 'teal' }}>
+        <Story />
+      </LookProvider>
+    ),
+  ],
+};

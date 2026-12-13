@@ -30,6 +30,41 @@ const storyFiles = filesUnder(src).filter((file) => file.endsWith('.stories.tsx'
 
 // The states the Parent can reach on these screens. A state with no story is a state nobody reviews.
 const requiredStories: Record<string, string[]> = {
+  'plan/PlanView.stories.tsx': [
+    'Ready',
+    'Loading',
+    'Failed',
+    'NoPlan',
+    'SwitcherOpen',
+    'SwitchFailed',
+    'LongLabels',
+    'Dark',
+    'LargestText',
+  ],
+  'plan/LessonView.stories.tsx': [
+    'BeforeYouStart',
+    'Explain',
+    'QuickCheck',
+    'Recall',
+    'LastConceptRecall',
+    'Loading',
+    'Failed',
+    'LongLabels',
+    'Dark',
+    'LargestText',
+  ],
+  'plan/ConceptVideoView.stories.tsx': [
+    'LoopingWithPoster',
+    'PosterOnlyForReducedMotionOrAFailedVideo',
+    'PosterFailedVideoOnly',
+    'WaitingForTheCache',
+  ],
+  'plan/LessonFooter.stories.tsx': [
+    'FirstPage',
+    'MiddlePage',
+    'LastPageNextConcept',
+    'LastPageLastConcept',
+  ],
   'auth/StartView.stories.tsx': ['Idle', 'SigningIn', 'Failed'],
   'auth/OpeningScreen.stories.tsx': ['Playing', 'Loading', 'LoadingStill'],
   'auth/GoogleButton.stories.tsx': ['Idle', 'Busy'],
@@ -303,7 +338,8 @@ const withoutStory: Record<string, string> = {
   'plan/PlanScreen.tsx': 'container for PlanView, which has the stories',
   'plan/LessonScreen.tsx': 'container for LessonView, which has the stories',
   'plan/ConceptVideoPlayer.tsx':
-    'the native player shown inside ConceptVideo once the poster is pressed; it needs a real video',
+    'the native player that loops inside ConceptVideoView, which has the stories; it needs a real video',
+  'plan/ConceptVideo.tsx': 'container for ConceptVideoView, which has the stories',
   'home/homeIcons.tsx': 'SVG parts used by the Home components',
   'deletion/DeleteChildScreen.tsx':
     'container for the Delete a child views, which have the stories',

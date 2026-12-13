@@ -302,6 +302,7 @@ export const en = {
     inBookOrder: 'Teach in book order',
     conceptRow: (number: number, name: string) => `Concept ${number}, ${name}`,
     openConcept: 'Opens the Concept as pages',
+    switchFailed: 'The Child could not be switched. Try again.',
     lesson: {
       close: 'Leave the Concept',
       conceptOf: (number: number, total: number) => `Concept ${number} of ${total}`,

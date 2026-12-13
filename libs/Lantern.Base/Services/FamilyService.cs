@@ -14,7 +14,6 @@ internal sealed class FamilyService(
     IFamilyRepository families,
     IChildRepository children,
     IActionPublisher actions,
-    IContentRepository content,
     IOneTimeCodeService codes,
     IIdentityResolver identityResolver,
     IValidator<Registration> validator,
@@ -122,7 +121,6 @@ internal sealed class FamilyService(
         var payload = new RemoveFamilyPayload(familyId);
         var message = await actions.RecordAsync(ActionType.RemoveFamily, familyId.ToString("N"), payload, cancellationToken);
         await Families.RemoveParentsAsync(familyId, cancellationToken);
-        content.ForgetFamily(familyId);
         await actions.SendAsync(message, cancellationToken);
         BaseLog.FamilyDeleteRequested(logger, familyId);
     }

@@ -10,7 +10,7 @@ export function RecallList({ recall }: Props) {
 
   return (
     <View className="gap-2">
-      <Text accessibilityRole="header" className="lantern-plan-label">
+      <Text accessibilityRole="header" className="lantern-chapter-meta">
         {text.sections.recall} <Text className="lantern-hint">{text.notScored}</Text>
       </Text>
       {recall.map((item, index) => (

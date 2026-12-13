@@ -21,7 +21,7 @@ export function LessonPageView({ concept, page, media }: Props) {
           <View className="size-10 items-center justify-center rounded-control bg-tile">
             <Text className="lantern-chapter-meta">{page.number}</Text>
           </View>
-          <Text accessibilityRole="header" className="lantern-plan-label">
+          <Text accessibilityRole="header" className="lantern-chapter-meta">
             {text.lesson.step(page.number)} · {text.sections[page.step]}
           </Text>
         </View>
@@ -33,7 +33,7 @@ export function LessonPageView({ concept, page, media }: Props) {
   return (
     <View className="gap-5">
       {concept.hasVideo && media ? <ConceptVideo name={concept.name} media={media} /> : null}
-      <Text accessibilityRole="header" className="lantern-plan-label">
+      <Text accessibilityRole="header" className="lantern-chapter-meta">
         {text.lesson.beforeYouStart}
       </Text>
       <Text className="font-inter-medium text-lead text-ink">{concept.summary}</Text>

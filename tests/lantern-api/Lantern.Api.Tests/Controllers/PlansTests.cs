@@ -177,6 +177,18 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
     }
 
     [Fact]
+    public async Task Media_OfAConceptNotInThePlan_Is404ConceptNotFound()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await client.GetAsync(Of(child.ChildId, "concepts/zzbk101-c9/video"));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("concept-not-found", await response.ProblemCodeAsync());
+    }
+
+    [Fact]
     public async Task Media_OfAChapterOutsideTheChildsClass_Is404ChapterNotFound()
     {
         using var client = Client(NewUid());

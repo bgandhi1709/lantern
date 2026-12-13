@@ -21,7 +21,11 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
 
     private static readonly Subject EnglishSubject = new("english", "English", "english", English.Length);
 
-    private ContentRepository Repository => new(cosmos.Content, TestServices.Json, TestServices.Layout, new MemoryCache(new MemoryCacheOptions { SizeLimit = 100 }));
+    private ContentRepository Repository => RepositoryWith(new MemoryCache(new MemoryCacheOptions { SizeLimit = 100 }));
+
+    private ContentRepository RepositoryWith(IMemoryCache cache) => new(cosmos.Content, TestServices.Json, TestServices.Layout, cache, KeptWhileUnused);
+
+    private static readonly TimeSpan KeptWhileUnused = TimeSpan.FromMinutes(30);
 
     [Fact]
     public async Task ClassAsync_AClassThatIsLoaded_ReturnsItsManifest()
@@ -51,16 +55,30 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
     }
 
     [Fact]
-    public async Task ForgetFamily_DropsEverythingTheFamilyKept()
+    public async Task ClassAsync_UnusedForLongerThanTheKeepTime_IsReadAgain()
     {
-        var repository = Repository;
+        var clock = new StoppedClock();
+        var repository = RepositoryWith(new MemoryCache(new MemoryCacheOptions { SizeLimit = 100, Clock = clock }));
         await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 8, (EnglishSubject, English));
         await repository.ClassAsync(Aarya, BoardType.Ssc, 8, CancellationToken.None);
         await ContentSeed.RemoveClassAsync(cosmos.Content, BoardType.Ssc, 8);
 
-        repository.ForgetFamily(Aarya);
+        clock.UtcNow += KeptWhileUnused + TimeSpan.FromSeconds(1);
 
         await Assert.ThrowsAsync<LanternException>(() => repository.ClassAsync(Aarya, BoardType.Ssc, 8, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ClassAsync_WhenTheWholeCacheIsFull_KeepsNothingMore()
+    {
+        var repository = RepositoryWith(new MemoryCache(new MemoryCacheOptions { SizeLimit = 1 }));
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 10, (EnglishSubject, English));
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 11, (EnglishSubject, English));
+        await repository.ClassAsync(Aarya, BoardType.Ssc, 10, CancellationToken.None);
+        await repository.ClassAsync(Rohan, BoardType.Ssc, 11, CancellationToken.None);
+        await ContentSeed.RemoveClassAsync(cosmos.Content, BoardType.Ssc, 11);
+
+        await Assert.ThrowsAsync<LanternException>(() => repository.ClassAsync(Rohan, BoardType.Ssc, 11, CancellationToken.None));
     }
 
     [Fact]
@@ -69,7 +87,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         var repository = Repository;
         await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Cbse, 7, (EnglishSubject, English));
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Cbse, 7);
-        Assert.Null(await repository.PlanAsync(Aarya, BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None));
+        await AssertNoPlanAsync(repository, BoardType.Cbse, 7);
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 7);
 
         var plan = await repository.PlanAsync(Aarya, BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None);
@@ -91,7 +109,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 9, Other);
 
         Assert.NotNull(await repository.PlanAsync(Aarya, BoardType.Ssc, 9, Other, CancellationToken.None));
-        Assert.Null(await repository.PlanAsync(Aarya, BoardType.Ssc, 9, PlanSeed.Chapter, CancellationToken.None));
+        await AssertNoPlanAsync(repository, BoardType.Ssc, 9);
     }
 
     [Fact]
@@ -165,7 +183,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
     {
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 6);
 
-        Assert.Null(await Repository.PlanAsync(Aarya, BoardType.Ssc, 6, PlanSeed.Chapter, CancellationToken.None));
+        await AssertNoPlanAsync(Repository, BoardType.Ssc, 6);
     }
 
     [Fact]
@@ -174,7 +192,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 7);
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 7);
 
-        Assert.Null(await Repository.PlanAsync(Aarya, BoardType.Ssc, 7, PlanSeed.Chapter, CancellationToken.None));
+        await AssertNoPlanAsync(Repository, BoardType.Ssc, 7);
     }
 
     [Fact]
@@ -210,5 +228,11 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         Assert.Equal(
             LanternErrorCode.ContentNotReady,
             (await Assert.ThrowsAsync<LanternException>(() => Repository.ClassAsync(Aarya, board, classLevel, CancellationToken.None))).Code
+        );
+
+    private static async Task AssertNoPlanAsync(ContentRepository repository, BoardType board, int classLevel) =>
+        Assert.Equal(
+            LanternErrorCode.PlanNotFound,
+            (await Assert.ThrowsAsync<LanternException>(() => repository.PlanAsync(Aarya, board, classLevel, PlanSeed.Chapter, CancellationToken.None))).Code
         );
 }

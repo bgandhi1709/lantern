@@ -20,6 +20,8 @@ param cosmos = {
   database: 'lantern'
   contentContainer: 'content'
   contentThroughput: 1000
+  contentKeptMinutes: 30
+  contentKeptEntries: 2000
 }
 
 param loaderPrincipalId = readEnvironmentVariable('LOADER_PRINCIPAL_ID', '')

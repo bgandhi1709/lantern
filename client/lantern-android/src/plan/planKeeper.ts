@@ -9,13 +9,29 @@ const kept = new Map<string, Kept>();
 
 const keyOf = (childId: string, chapterId: string) => `${childId}/${chapterId}`;
 
+function used(key: string) {
+  const entry = kept.get(key);
+  if (!entry) return null;
+  kept.delete(key);
+  kept.set(key, entry);
+  return entry;
+}
+
+function dropLeastRecentlyUsed() {
+  while (kept.size > KEPT_PLANS) {
+    const oldest = kept.keys().next().value;
+    if (oldest === undefined) return;
+    kept.delete(oldest);
+  }
+}
+
 export function keptPlan(childId: string, chapterId: string) {
-  return kept.get(keyOf(childId, chapterId))?.plan ?? null;
+  return used(keyOf(childId, chapterId))?.plan ?? null;
 }
 
 export function loadPlan(childId: string, chapterId: string) {
   const key = keyOf(childId, chapterId);
-  const existing = kept.get(key);
+  const existing = used(key);
   if (existing) return existing.loading;
 
   const entry: Kept = { loading: fetchPlan(childId, chapterId), plan: null };
@@ -26,11 +42,7 @@ export function loadPlan(childId: string, chapterId: string) {
     () => kept.delete(key),
   );
   kept.set(key, entry);
-  while (kept.size > KEPT_PLANS) {
-    const oldest = kept.keys().next().value;
-    if (oldest === undefined) break;
-    kept.delete(oldest);
-  }
+  dropLeastRecentlyUsed();
   return entry.loading;
 }
 

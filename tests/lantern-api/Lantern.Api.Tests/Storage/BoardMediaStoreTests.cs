@@ -2,6 +2,8 @@ using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
+using Lantern.Core.Exceptions;
+using Lantern.Core.Models;
 using Lantern.Repository;
 
 namespace Lantern.Api.Tests.Storage;
@@ -21,9 +23,9 @@ public sealed class BoardMediaStoreTests(AzuriteFixture azurite)
     {
         await PutAsync(ssc, $"plans/zzbk1/zzbk101/zzbk101-c1/{fileName}", "ssc bytes");
 
-        var file = await Store.ReadAsync(BoardType.Ssc, "zzbk1", "zzbk101", "zzbk101-c1", media, CancellationToken.None);
+        var file = await Store.ReadAsync(Media(BoardType.Ssc, "zzbk101-c1", media), CancellationToken.None);
 
-        Assert.Equal(("ssc bytes", contentType), (file.Content.ToString(), file.ContentType));
+        Assert.Equal(("ssc bytes", contentType), (await TextOf(file), file.ContentType));
     }
 
     [Fact]
@@ -32,17 +34,33 @@ public sealed class BoardMediaStoreTests(AzuriteFixture azurite)
         await PutAsync(ncert, "plans/zzbk1/zzbk101/zzbk101-c1/video.mp4", "ncert bytes");
         await ssc.CreateIfNotExistsAsync();
 
-        Assert.Equal("ncert bytes", (await Store.ReadAsync(BoardType.Cbse, "zzbk1", "zzbk101", "zzbk101-c1", ConceptMedia.Video, CancellationToken.None)).Content.ToString());
-        Assert.Null(await Store.ReadAsync(BoardType.Ssc, "zzbk1", "zzbk101", "zzbk101-c1", ConceptMedia.Video, CancellationToken.None));
+        Assert.Equal("ncert bytes", await TextOf(await Store.ReadAsync(Media(BoardType.Cbse, "zzbk101-c1", ConceptMedia.Video), CancellationToken.None)));
+        await AssertMissingAsync(Media(BoardType.Ssc, "zzbk101-c1", ConceptMedia.Video));
     }
 
     [Fact]
-    public async Task ReadAsync_AFileThatIsNotThere_IsNull()
+    public async Task ReadAsync_AFileThatIsNotThere_IsMediaNotFound()
     {
         await ncert.CreateIfNotExistsAsync();
 
-        Assert.Null(await Store.ReadAsync(BoardType.Cbse, "zzbk1", "zzbk101", "zzbk101-c2", ConceptMedia.Poster, CancellationToken.None));
+        await AssertMissingAsync(Media(BoardType.Cbse, "zzbk101-c2", ConceptMedia.Poster));
     }
+
+    private static ConceptMediaRef Media(BoardType board, string conceptId, ConceptMedia media) => new(board, "zzbk1", "zzbk101", conceptId, media);
+
+    private static async Task<string> TextOf(MediaFile file)
+    {
+        await using var content = file.Content;
+        using var reader = new StreamReader(content);
+
+        return await reader.ReadToEndAsync();
+    }
+
+    private async Task AssertMissingAsync(ConceptMediaRef media) =>
+        Assert.Equal(
+            LanternErrorCode.MediaNotFound,
+            (await Assert.ThrowsAsync<LanternException>(() => Store.ReadAsync(media, CancellationToken.None))).Code
+        );
 
     private static async Task PutAsync(BlobContainerClient container, string name, string text)
     {

@@ -1,4 +1,5 @@
 using Lantern.Core.Constants;
+using Lantern.Core.Models;
 using Lantern.Core.Storage;
 
 namespace Lantern.Api.Tests.Storage;
@@ -60,7 +61,7 @@ public sealed class ContentLayoutTests
     [InlineData(ConceptMedia.Poster, "plans/jemh1/jemh101/jemh101-c1/poster.webp", "image/webp")]
     public void ConceptMedia_SitsUnderItsBookChapterAndConcept(ConceptMedia media, string path, string contentType)
     {
-        Assert.Equal(path, layout.ConceptMediaPath("jemh1", "jemh101", "jemh101-c1", media));
+        Assert.Equal(path, layout.ConceptMediaPath(new ConceptMediaRef(BoardType.Cbse, "jemh1", "jemh101", "jemh101-c1", media)));
         Assert.Equal(contentType, layout.MediaContentType(media));
     }
 }

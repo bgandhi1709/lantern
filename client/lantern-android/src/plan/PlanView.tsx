@@ -3,6 +3,7 @@ import { FlatList, Text, View } from 'react-native';
 import { ChildPill, ChildSheet } from '../home';
 import type { HomeChild } from '../home';
 import { useStrings } from '../shared/i18n';
+import { ErrorText } from '../shared/ui/ErrorText';
 import { TopBar } from '../shared/ui/TopBar';
 import { ConceptRow } from './ConceptRow';
 import { PlanChapterCard } from './PlanChapterCard';
@@ -16,6 +17,7 @@ type Props = {
   activeChild: HomeChild | null;
   switcherChildren: HomeChild[];
   sheetOpen: boolean;
+  switchFailed: boolean;
   onBack: () => void;
   onOpenConcept: (conceptId: string) => void;
   onOpenSheet: () => void;
@@ -33,6 +35,7 @@ export function PlanView(props: Props) {
       <TopBar title={text.title} onBack={props.onBack}>
         {activeChild ? <ChildPill name={activeChild.name} onPress={props.onOpenSheet} /> : null}
       </TopBar>
+      {props.switchFailed ? <ErrorText className="px-4 pb-2">{text.switchFailed}</ErrorText> : null}
       <FlatList
         testID="plan-list"
         data={props.status === 'ready' && plan ? plan.concepts : []}

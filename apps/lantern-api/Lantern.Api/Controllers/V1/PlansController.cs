@@ -31,11 +31,11 @@ public sealed class PlansController(ISubjectService subjects, IMapper mapper) : 
     public Task<IActionResult> Poster(Guid childId, string chapterId, string conceptId, CancellationToken cancellationToken) =>
         MediaAsync(childId, chapterId, conceptId, ConceptMedia.Poster, cancellationToken);
 
-    private async Task<IActionResult> MediaAsync(Guid childId, string chapterId, string conceptId, ConceptMedia kind, CancellationToken cancellationToken)
+    private async Task<IActionResult> MediaAsync(Guid childId, string chapterId, string conceptId, ConceptMedia media, CancellationToken cancellationToken)
     {
-        var file = await subjects.ConceptMediaAsync(childId, chapterId, conceptId, kind, cancellationToken);
+        var file = await subjects.ConceptMediaAsync(childId, chapterId, conceptId, media, cancellationToken);
         Response.Headers.CacheControl = NoStore;
 
-        return File(file.Content.ToArray(), file.ContentType, enableRangeProcessing: true);
+        return File(file.Content, file.ContentType, enableRangeProcessing: true);
     }
 }

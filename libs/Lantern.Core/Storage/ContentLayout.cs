@@ -1,5 +1,6 @@
 using System.Globalization;
 using Lantern.Core.Constants;
+using Lantern.Core.Models;
 
 namespace Lantern.Core.Storage;
 
@@ -47,24 +48,13 @@ public sealed class ContentLayout
     public string QuestionId(string conceptId, int number) =>
         string.Create(CultureInfo.InvariantCulture, $"{conceptId}{QuestionIdMarker}{number}");
 
-    public string ConceptMediaPath(string bookId, string chapterId, string conceptId, ConceptMedia media) =>
-        $"{PlansFolderName}{Separator}{bookId}{Separator}{chapterId}{Separator}{conceptId}{Separator}{MediaFileName(media)}";
+    public string ConceptMediaPath(ConceptMediaRef media) =>
+        $"{PlansFolderName}{Separator}{media.BookId}{Separator}{media.ChapterId}{Separator}{media.ConceptId}{Separator}{MediaFiles[media.Media].FileName}";
 
-    public string MediaFileName(ConceptMedia media) =>
-        media switch
-        {
-            ConceptMedia.Video => VideoFileName,
-            ConceptMedia.Poster => PosterFileName,
-            _ => throw new ArgumentOutOfRangeException(nameof(media)),
-        };
+    public string MediaContentType(ConceptMedia media) => MediaFiles[media].ContentType;
 
-    public string MediaContentType(ConceptMedia media) =>
-        media switch
-        {
-            ConceptMedia.Video => VideoContentType,
-            ConceptMedia.Poster => PosterContentType,
-            _ => throw new ArgumentOutOfRangeException(nameof(media)),
-        };
+    private Dictionary<ConceptMedia, (string FileName, string ContentType)> MediaFiles =>
+        new() { [ConceptMedia.Video] = (VideoFileName, VideoContentType), [ConceptMedia.Poster] = (PosterFileName, PosterContentType) };
 
     public string FamilyFolder(Guid familyId) => string.Create(CultureInfo.InvariantCulture, $"{familyId:D}{Separator}");
 

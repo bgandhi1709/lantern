@@ -1,6 +1,7 @@
 using Azure;
 using Azure.Storage.Blobs;
 using Lantern.Core.Constants;
+using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
 using Lantern.Core.Storage;
@@ -9,18 +10,20 @@ namespace Lantern.Repository;
 
 internal sealed class BoardMediaStore(BlobContainerClient ncert, BlobContainerClient ssc, ContentLayout layout) : IBoardMediaStore
 {
-    public async Task<MediaFile> ReadAsync(BoardType board, string bookId, string chapterId, string conceptId, ConceptMedia media, CancellationToken cancellationToken)
+    private readonly Dictionary<BoardType, BlobContainerClient> containers = new() { [BoardType.Cbse] = ncert, [BoardType.Ssc] = ssc };
+
+    public async Task<MediaFile> ReadAsync(ConceptMediaRef media, CancellationToken cancellationToken)
     {
-        var container = board == BoardType.Ssc ? ssc : ncert;
+        var blob = containers[media.Board].GetBlobClient(layout.ConceptMediaPath(media));
         try
         {
-            var blob = await container.GetBlobClient(layout.ConceptMediaPath(bookId, chapterId, conceptId, media)).DownloadContentAsync(cancellationToken);
-
-            return new MediaFile(blob.Value.Content, layout.MediaContentType(media));
+            return new MediaFile(await blob.OpenReadAsync(cancellationToken: cancellationToken), layout.MediaContentType(media.Media));
         }
-        catch (RequestFailedException ex) when (ex.Status == 404)
+        catch (RequestFailedException ex) when (IsMissing(ex))
         {
-            return null;
+            throw new LanternException(LanternErrorCode.MediaNotFound);
         }
     }
+
+    private static bool IsMissing(RequestFailedException ex) => ex.Status == 404;
 }

@@ -131,7 +131,7 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 
 **Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`, `IBoardMediaStore`).
 
-**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into a `ChapterPlan`, and returns null when the Chapter has no Plan (D141).
+**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(familyId, board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(familyId, board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into the Plan's Concepts (`IReadOnlyList<PlanConcept>`), and throws `PlanNotFound` when the Chapter has no Plan (D141, D143).
 
 **Calculator** (`I{Noun}Calculator` / `{Noun}Calculator`, `Service/`)
 - Meaning: pure computation that more than one service shares, behind an interface. No storage, no
@@ -213,7 +213,7 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 - Meaning: reads the `content` container by id and partition, never by query, with the stream API, and deserializes through
   `IJsonService`. It refuses a document with no manifest, an unknown schema or counts that do not match. It keeps each Class manifest
   and Plan it found per Family in its own size-limited `MemoryCache` (D143): half the Class's Chapters per Family, most
-  recently opened first (`FamilyCache`), dropped after 30 minutes unused or when the Family is erased; content not found is read again next time. Registered scoped in
+  recently opened first (`FamilyCache`), dropped after the keep time unused (`Cosmos:ContentKeptMinutes`), at most `Cosmos:ContentKeptEntries` entries in all; content not found is read again next time. Registered scoped in
   `RepositoryModule` over the singleton `CosmosClient`, which signs in with the managed identity, or with the emulator key when `Cosmos:Key` is set.
 
 **Document** (`{Kind}Document`, `Documents/`, internal)
@@ -240,8 +240,8 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Store** (`{Noun}Store`) **(tested: the only Blob client holder)**
 - Meaning: the Blob counterpart of a repository. `WorkspaceStore` sweeps a Child's or a Family's Workspace prefix.
-  `BoardMediaStore` reads a Concept's `video.mp4` or `poster.webp` from the Board's container (`ncert`, `ssc`) and returns
-  null on 404. The architecture test lets any class whose name ends in `Store` hold a Blob client (D141).
+  `BoardMediaStore` streams a Concept's `video.mp4` or `poster.webp` from the Board's container (`ncert`, `ssc`), named by
+  a `ConceptMediaRef`, and throws `MediaNotFound` on 404. The architecture test lets any class whose name ends in `Store` hold a Blob client (D141).
 
 **Ledger** (`ActionLedger`): the `action_ledger` and `action_done` tables. A subscriber that finished adds its own `action_done` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
 

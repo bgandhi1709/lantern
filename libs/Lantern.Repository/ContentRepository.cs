@@ -12,12 +12,11 @@ using Microsoft.Extensions.Primitives;
 
 namespace Lantern.Repository;
 
-internal sealed class ContentRepository(Container content, IJsonService json, ContentLayout layout, IMemoryCache kept) : IContentRepository
+internal sealed class ContentRepository(Container content, IJsonService json, ContentLayout layout, IMemoryCache kept, TimeSpan keptWhileUnused) : IContentRepository
 {
     public const string CacheKey = "content";
 
     private const int PlansKeptPerClassDivisor = 2;
-    private static readonly TimeSpan KeptWhileUnused = TimeSpan.FromMinutes(30);
 
     public async Task<ClassManifest> ClassAsync(Guid familyId, BoardType board, int classLevel, CancellationToken cancellationToken)
     {
@@ -42,20 +41,21 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
         var family = FamilyOf(familyId);
         if (kept.TryGetValue(key, out IReadOnlyList<PlanConcept> plan))
         {
-            family.Keep(classKey, key, int.MaxValue);
+            family.Touch(classKey, key);
             return plan;
         }
 
         plan = await ReadPlanAsync(classKey, chapterId, cancellationToken);
-        if (plan is null)
-        {
-            return null;
-        }
-
         var manifest = await ClassAsync(familyId, board, classLevel, cancellationToken);
         var limit = Math.Max(1, manifest.Subjects.Sum(subject => subject.ChapterCount) / PlansKeptPerClassDivisor);
         var entry = EntryFor(family);
-        entry.RegisterPostEvictionCallback((_, _, _, _) => family.Drop(classKey, key));
+        entry.RegisterPostEvictionCallback((_, _, reason, _) =>
+        {
+            if (reason != EvictionReason.Replaced)
+            {
+                family.Drop(classKey, key);
+            }
+        });
         kept.Set(key, plan, entry);
         foreach (var evicted in family.Keep(classKey, key, limit))
         {
@@ -65,19 +65,11 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
         return plan;
     }
 
-    public void ForgetFamily(Guid familyId)
-    {
-        if (kept.TryGetValue(FamilyKey(familyId), out FamilyCache family))
-        {
-            family.Expiry.Cancel();
-        }
-    }
-
     private static string FamilyKey(Guid familyId) => $"content:{familyId:N}";
 
-    private static MemoryCacheEntryOptions EntryFor(FamilyCache family)
+    private MemoryCacheEntryOptions EntryFor(FamilyCache family)
     {
-        var entry = new MemoryCacheEntryOptions { SlidingExpiration = KeptWhileUnused, Size = 1 };
+        var entry = new MemoryCacheEntryOptions { SlidingExpiration = keptWhileUnused, Size = 1 };
         entry.AddExpirationToken(new CancellationChangeToken(family.Expiry.Token));
 
         return entry;
@@ -89,7 +81,7 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
             entry =>
             {
                 var family = new FamilyCache();
-                entry.SlidingExpiration = KeptWhileUnused;
+                entry.SlidingExpiration = keptWhileUnused;
                 entry.Size = 0;
                 entry.AddExpirationToken(new CancellationChangeToken(family.Expiry.Token));
                 entry.RegisterPostEvictionCallback((_, _, _, _) => family.Expiry.Cancel());
@@ -119,11 +111,8 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
 
     private async Task<IReadOnlyList<PlanConcept>> ReadPlanAsync(string classKey, string chapterId, CancellationToken cancellationToken)
     {
-        var plan = await ReadAsync<PlanDocument>(layout.PlanDocumentId(chapterId), classKey, cancellationToken);
-        if (plan is null)
-        {
-            return null;
-        }
+        var plan =
+            await ReadAsync<PlanDocument>(layout.PlanDocumentId(chapterId), classKey, cancellationToken) ?? throw new LanternException(LanternErrorCode.PlanNotFound);
 
         var chapter =
             await ReadAsync<ChapterDocument>(layout.ChapterDocumentId(chapterId), classKey, cancellationToken)
