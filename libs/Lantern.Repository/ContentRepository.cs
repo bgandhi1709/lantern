@@ -34,12 +34,12 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
         return manifest;
     }
 
-    public async Task<IReadOnlyList<PlanConcept>> PlanAsync(Guid familyId, BoardType board, int classLevel, string chapterId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ChapterPlan.PlanConcept>> PlanAsync(Guid familyId, BoardType board, int classLevel, string chapterId, CancellationToken cancellationToken)
     {
         var classKey = layout.ClassKey(board, classLevel);
         var key = $"{FamilyKey(familyId)}:plan:{classKey}/{chapterId}";
         var family = FamilyOf(familyId);
-        if (kept.TryGetValue(key, out IReadOnlyList<PlanConcept> plan))
+        if (kept.TryGetValue(key, out IReadOnlyList<ChapterPlan.PlanConcept> plan))
         {
             family.Touch(classKey, key);
             return plan;
@@ -117,7 +117,7 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
         return manifest.EnsureChaptersMatchCounts();
     }
 
-    private async Task<IReadOnlyList<PlanConcept>> ReadPlanAsync(string classKey, string chapterId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<ChapterPlan.PlanConcept>> ReadPlanAsync(string classKey, string chapterId, CancellationToken cancellationToken)
     {
         var plan =
             await ReadAsync<PlanDocument>(layout.PlanDocumentId(chapterId), classKey, cancellationToken) ?? throw new LanternException(LanternErrorCode.PlanNotFound);
@@ -136,17 +136,17 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
         ];
     }
 
-    private static PlanConcept Join(
-        PlanConceptFile concept,
+    private static ChapterPlan.PlanConcept Join(
+        PlanDocument.PlanConceptFile concept,
         int number,
-        Dictionary<string, RefinedConceptFile> refined,
-        Dictionary<string, QaFile> questions,
+        Dictionary<string, ChapterDocument.RefinedConceptFile> refined,
+        Dictionary<string, ChapterDocument.QaFile> questions,
         string chapterId
     )
     {
         var source = refined.GetValueOrDefault(concept.ConceptId) ?? throw new InvalidOperationException($"The Plan of {chapterId} names a Concept its refined Chapter lacks.");
 
-        return new PlanConcept
+        return new ChapterPlan.PlanConcept
         {
             ConceptId = concept.ConceptId,
             Number = number,
@@ -164,7 +164,7 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
                 {
                     var qa = questions.GetValueOrDefault(id) ?? throw new InvalidOperationException($"The Plan of {chapterId} names a Recall question its refined Chapter lacks.");
 
-                    return new RecallQuestion(qa.Q, qa.A, qa.Try);
+                    return new ChapterPlan.RecallQuestion(qa.Q, qa.A, qa.Try);
                 }),
             ],
             HasVideo = !string.IsNullOrEmpty(concept.Video),

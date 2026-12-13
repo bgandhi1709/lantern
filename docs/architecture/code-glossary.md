@@ -132,7 +132,7 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 
 **Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`, `IBoardMediaStore`).
 
-**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(familyId, board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(familyId, board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into the Plan's Concepts (`IReadOnlyList<PlanConcept>`), and throws `PlanNotFound` when the Chapter has no Plan (D141, D143). `ForgetFamily(familyId)` drops everything kept for the Family, on Family erase.
+**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(familyId, board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(familyId, board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into the Plan's Concepts (`IReadOnlyList<ChapterPlan.PlanConcept>`), and throws `PlanNotFound` when the Chapter has no Plan (D141, D143). `ForgetFamily(familyId)` drops everything kept for the Family, on Family erase.
 
 **Calculator** (`I{Noun}Calculator` / `{Noun}Calculator`, `Service/`)
 - Meaning: pure computation that more than one service shares, behind an interface. No storage, no
@@ -219,8 +219,11 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Document** (`{Kind}Document`, `Documents/`, internal)
 - Meaning: the stored shape of a Cosmos DB document, the counterpart of an Entity. It holds only the fields the repository
-  reads (`ClassDocument.Manifest`). Example: `ClassDocument`, `PlanDocument`, `ChapterDocument`. A nested part of a document is
-  `{Noun}File`, named for the content file it was loaded from (`PlanConceptFile`, `RefinedConceptFile`, `QaFile`).
+  reads (`ClassDocument.Manifest`). Example: `ClassDocument`, `PlanDocument`, `ChapterDocument`. A part of a document is a
+  `{Noun}File` class nested inside its document, named for the content file it was loaded from
+  (`PlanDocument.PlanConceptFile`, `ChapterDocument.RefinedConceptFile`, `ChapterDocument.QaFile`), so each document is one file.
+  A model or API model made only of parts of one Plan nests them the same way (`ChapterPlan.PlanConcept`,
+  `ChapterPlan.RecallQuestion`, `ChapterPlanModel.PlanConceptModel`).
 
 **Entity** (`{Noun}Entity`, `Entities/`) **(tested: internal)**
 - Meaning: the stored row shape of one SQL table or view. A Family's row implements `IFamilyEntity`; personal text is
