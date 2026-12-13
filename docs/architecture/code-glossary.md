@@ -129,9 +129,9 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 - Meaning: the storage operations a service may ask for, beyond `IRepositoryBase<T>`. The contract lives in Core; the
   class lives in `Lantern.Repository`.
 
-**Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`).
+**Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`, `IBoardMediaStore`).
 
-**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded.
+**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into a `ChapterPlan`, and returns null when the Chapter has no Plan (D141).
 
 **Calculator** (`I{Noun}Calculator` / `{Noun}Calculator`, `Service/`)
 - Meaning: pure computation that more than one service shares, behind an interface. No storage, no
@@ -216,7 +216,8 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Document** (`{Kind}Document`, `Documents/`, internal)
 - Meaning: the stored shape of a Cosmos DB document, the counterpart of an Entity. It holds only the fields the repository
-  reads (`ClassDocument.Manifest`). Example: `ClassDocument`.
+  reads (`ClassDocument.Manifest`). Example: `ClassDocument`, `PlanDocument`, `ChapterDocument`. A nested part of a document is
+  `{Noun}File`, named for the content file it was loaded from (`PlanConceptFile`, `RefinedConceptFile`, `QaFile`).
 
 **Entity** (`{Noun}Entity`, `Entities/`) **(tested: internal)**
 - Meaning: the stored row shape of one SQL table or view. A Family's row implements `IFamilyEntity`; personal text is
@@ -237,6 +238,8 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Store** (`{Noun}Store`) **(tested: the only Blob client holder)**
 - Meaning: the Blob counterpart of a repository. `WorkspaceStore` sweeps a Child's or a Family's Workspace prefix.
+  `BoardMediaStore` reads a Concept's `video.mp4` or `poster.webp` from the Board's container (`ncert`, `ssc`) and returns
+  null on 404. The architecture test lets any class whose name ends in `Store` hold a Blob client (D141).
 
 **Ledger** (`ActionLedger`): the `action_ledger` and `action_done` tables. A subscriber that finished adds its own `action_done` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
 

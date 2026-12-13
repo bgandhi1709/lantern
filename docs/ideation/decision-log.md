@@ -670,3 +670,16 @@ The schema is lean. There is no `plan` table, since a Plan lives in Cosmos DB. `
 Wake from pause fails fast with no retry. The release prints the first connection's time, and a wait over 5 seconds must be raised before anything depends on it. The ledger does not yet join the business transaction, which is left for later. Erasing a Family still removes the Parents first, then clears the wrapped key, then deletes the Family row. The Blob sweep follows, and the ledger drives any retry.
 
 The code review on PR #222 found three places that missed the stories' idempotency rules, now fixed. The same Child id sent at once twice gave one 409 `family-changed`; it now gives 200 with the stored Child, and `family-changed` is removed (#212). An earlier Plan id sent after a newer Plan started a third Attempt, and a Check sent again after a new Attempt counted twice. Both are now looked up across the Chapter's Attempts, with unique keys on the Plan id and the Check id (#214). An unplanned Chapter and a Concept past the Plan's count are now the codes `chapter-not-planned` and `concepts-all-done`, not server errors. ADR-0008 is amended (#217), and ADR-0021 records the open firewall and the default pool. The wake time is measured on the first UAT release and goes in the PR.
+
+### D141. The Plan screen is read-only; the API streams Concept media with no-store; any `*Store` may hold a Blob client; Open Plan on every Chapter (issue #225)
+
+The first slice of Plan mode shows a pre-built Plan exactly as Cosmos DB holds it, and changes nothing. Opening a Plan starts no Attempt and no Concept is marked taught; those come in later stories of the milestone. The Check pool is never sent to the phone, because the Check must stay unseen.
+
+The API joins the `plan:` document to the refined Chapter in the `chapter:` document, so a Concept carries its name and summary and each Recall id becomes its question, answer and the optional Try at home. A Plan that names a Concept or question the refined Chapter lacks is a server error, not a gap on screen. A Chapter with no Plan is 404 `plan-not-found`.
+
+Video and poster go through the API (`/concepts/{id}/video` and `/poster`), not a SAS link, so the Family check stays on every request and no URL leaks a way in. The blob path is built from the Plan's own ids, never from the request. Range requests are served, so the player can seek, and `Cache-Control: no-store` keeps the media off shared caches. The phone plays it with `expo-video` (MIT, no dependencies, no new advisory), sending the token in a header, with caching off. A failed poster or video falls back to the Concept's text.
+
+`BoardMediaStore` is the second Blob holder, so the architecture rule now allows any class whose name ends in `Store`. The Board containers are named by `Storage:NcertContainer` and `Storage:SscContainer`, which replace the test host's own `Catalog` settings.
+
+Every Chapter card's button reads Open Plan, whatever the Chapter's state, until Attempt and Check exist. Picking another Child on the Plan screen goes back to Chapters, which switches to that Child there.
+

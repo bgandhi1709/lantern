@@ -2,7 +2,7 @@
 
 The private `ncert` (CBSE) and `ssc` Blob containers hold each Board's Books, ready to read. They are made outside this
 repository: extracting the syllabus is part of the separate `lantern-utilities` repository (ADR-0017). Lantern takes them
-as given and read them only when the one-off migration moves them into Cosmos DB (ADR-0020, D136); the per-Child copy that read them before is gone (D139). The API reads only the class document, by id and partition, for Subjects, Chapters and a Chapter's place (D138). This file is the whole
+as given and read them only when the one-off migration moves them into Cosmos DB (ADR-0020, D136); the per-Child copy that read them before is gone (D139). The API reads the class document, by id and partition, for Subjects, Chapters and a Chapter's place (D138), and the `chapter:` and `plan:` documents of one Chapter for its Plan; it streams a Concept's video and poster from `plans/{book}/{chapter}/{concept}/` in the Board's container (D141). This file is the whole
 contract; the names the local stack reads live in `ContentLayout`, and `ContentLayoutTests` pins them.
 
 ## Layout of a Board container
