@@ -21,7 +21,7 @@ const get = api.get as jest.Mock;
 const onBack = jest.fn();
 const onOpenTab = jest.fn();
 const onAddChild = jest.fn();
-const onAction = jest.fn();
+const onOpenPlan = jest.fn();
 const onOpenHistory = jest.fn();
 
 async function showChapters(childId = AARYA, subjectId = 'science') {
@@ -34,7 +34,7 @@ async function showChapters(childId = AARYA, subjectId = 'science') {
       onBack={onBack}
       onOpenTab={onOpenTab}
       onAddChild={onAddChild}
-      onAction={onAction}
+      onOpenPlan={onOpenPlan}
       onOpenHistory={onOpenHistory}
     />,
   );
@@ -80,7 +80,7 @@ const chapterRequests = () =>
 beforeEach(async () => {
   await clearAll();
   get.mockReset();
-  [onBack, onOpenTab, onAddChild, onAction, onOpenHistory].forEach((fn) => fn.mockReset());
+  [onBack, onOpenTab, onAddChild, onOpenPlan, onOpenHistory].forEach((fn) => fn.mockReset());
 });
 
 describe('Chapters', () => {
@@ -102,31 +102,34 @@ describe('Chapters', () => {
     ).toBeOnTheScreen();
   });
 
-  it('says where each Chapter stands and offers the one action for that state', async () => {
+  it('says where each Chapter stands and offers Open Plan whatever its state', async () => {
     await openChapters(AARYA, 'mathematics');
 
     expect(
-      screen.getByRole('button', { name: 'Patterns in Mathematics, Checked. Plan again' }),
+      screen.getByRole('button', { name: 'Patterns in Mathematics, Checked. Open Plan' }),
     ).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: 'Lines and Angles, Taught. Check' }),
+      screen.getByRole('button', { name: 'Lines and Angles, Taught. Open Plan' }),
     ).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
-        name: 'Number Play, Planned · Attempt 2 · 2 of 5 Concepts done. Continue',
+        name: 'Number Play, Planned · Attempt 2 · 2 of 5 Concepts done. Open Plan',
       }),
     ).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: 'Data Handling and Presentation, Not started. Plan' }),
+      screen.getByRole('button', {
+        name: 'Data Handling and Presentation, Not started. Open Plan',
+      }),
     ).toBeOnTheScreen();
   });
 
-  it('opens the stub for a Chapter’s action', async () => {
+  it('opens the Plan of the tapped Chapter for the active Child, whatever its state', async () => {
     const { user } = await openChapters(AARYA, 'mathematics');
 
-    await user.press(screen.getByRole('button', { name: /^Lines and Angles, Taught/ }));
+    await user.press(screen.getByRole('button', { name: /^Lines and Angles, Taught.*Open Plan$/ }));
 
-    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onOpenPlan).toHaveBeenCalledTimes(1);
+    expect(onOpenPlan).toHaveBeenCalledWith(AARYA, expect.any(String));
   });
 
   it('counts the Subject’s Chapters by state in a card at the top', async () => {

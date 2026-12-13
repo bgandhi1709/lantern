@@ -7,7 +7,7 @@ import { ChapterCard } from './ChapterCard';
 const meta = {
   title: 'Home/ChapterCard',
   component: ChapterCard,
-  args: { chapter: SCIENCE_CHAPTERS[2], onAction: fn(), onOpenHistory: fn() },
+  args: { chapter: SCIENCE_CHAPTERS[2], onOpenPlan: fn(), onOpenHistory: fn() },
 } satisfies Meta<typeof ChapterCard>;
 
 export default meta;

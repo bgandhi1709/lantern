@@ -4,6 +4,7 @@ import { MAX_CHILDREN } from '../registration';
 import { tapped } from '../shared/analytics';
 import type { Board } from '../registration';
 import { ChaptersView } from './ChaptersView';
+import { useActiveChildOnReturn } from './useActiveChildOnReturn';
 import { useChapters } from './useChapters';
 
 type Props = {
@@ -12,7 +13,7 @@ type Props = {
   onBack: () => void;
   onOpenTab: () => void;
   onAddChild: (board: Board) => void;
-  onAction: () => void;
+  onOpenPlan: (childId: string, chapterId: string) => void;
   onOpenHistory: (childId: string, chapterId: string) => void;
 };
 
@@ -22,12 +23,13 @@ export function ChaptersScreen({
   onBack,
   onOpenTab,
   onAddChild,
-  onAction,
+  onOpenPlan,
   onOpenHistory,
 }: Props) {
   const chapters = useChapters(childId, subjectId);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [subjectSheetOpen, setSubjectSheetOpen] = useState(false);
+  useActiveChildOnReturn(chapters.childId, chapters.children, chapters.switchChild, chapters.retry);
 
   return (
     <ChaptersView
@@ -58,7 +60,9 @@ export function ChaptersScreen({
         setSubjectSheetOpen(false);
       }}
       onChangeQuery={chapters.setQuery}
-      onAction={onAction}
+      onOpenPlan={tapped('open-plan', (chapterId: string) =>
+        onOpenPlan(chapters.childId, chapterId),
+      )}
       onOpenHistory={tapped('open-chapter-history', (chapterId: string) =>
         onOpenHistory(chapters.childId, chapterId),
       )}

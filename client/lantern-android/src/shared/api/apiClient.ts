@@ -11,6 +11,7 @@ export type ApiClientOptions = {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type ExtraHeaders = Record<string, string>;
+export type MediaSource = { uri: string; headers: ExtraHeaders };
 
 const ProblemBody = z.object({ code: z.string() });
 
@@ -75,7 +76,16 @@ export function createApiClient({
     return parsed.data;
   }
 
+  async function source(path: string): Promise<MediaSource> {
+    const token = await getIdToken?.();
+    return {
+      uri: `${baseUrl}${path}`,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    };
+  }
+
   return {
+    source,
     get: <T>(path: string, schema: z.ZodType<T>) => request('GET', path, schema),
     post: <T>(path: string, schema: z.ZodType<T>, body: unknown) =>
       request('POST', path, schema, body),

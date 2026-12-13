@@ -38,7 +38,7 @@ type Props = {
   onAddChild: () => void;
   onSelectSubject: (subjectId: string) => void;
   onChangeQuery: (query: string) => void;
-  onAction: () => void;
+  onOpenPlan: (chapterId: string) => void;
   onOpenHistory: (chapterId: string) => void;
   onLoadMore: () => void;
   onRetryMore: () => void;
@@ -106,7 +106,7 @@ export function ChaptersView(props: Props) {
         renderItem={({ item }) => (
           <ChapterCard
             chapter={item}
-            onAction={props.onAction}
+            onOpenPlan={() => props.onOpenPlan(item.chapterId)}
             onOpenHistory={() => props.onOpenHistory(item.chapterId)}
           />
         )}

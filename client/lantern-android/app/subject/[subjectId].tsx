@@ -13,7 +13,12 @@ export default function SubjectRoute() {
       onBack={router.back}
       onOpenTab={() => router.push('/coming-next')}
       onAddChild={(board) => router.push({ pathname: '/add-child', params: { board } })}
-      onAction={() => router.push('/coming-next')}
+      onOpenPlan={(planChildId, chapterId) =>
+        router.push({
+          pathname: '/chapter/[chapterId]/plan',
+          params: { chapterId, childId: planChildId, subjectId },
+        })
+      }
       onOpenHistory={(historyChildId, chapterId) =>
         router.push({
           pathname: '/chapter/[chapterId]/history',
