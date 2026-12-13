@@ -11,6 +11,12 @@ on:
       - tests/lantern-api/**
       - deploy/local/**
       - infra/**
+      - Directory.Build.props
+      - Directory.Packages.props
+      - global.json
+      - NuGet.config
+      - Lantern.slnx
+      - .editorconfig
       - .github/workflows/api.yml
   push:
     branches: [main]
@@ -20,6 +26,12 @@ on:
       - tests/lantern-api/**
       - deploy/local/**
       - infra/**
+      - Directory.Build.props
+      - Directory.Packages.props
+      - global.json
+      - NuGet.config
+      - Lantern.slnx
+      - .editorconfig
       - .github/workflows/api.yml
   workflow_dispatch:
 
