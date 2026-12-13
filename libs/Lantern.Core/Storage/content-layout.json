@@ -1,0 +1,17 @@
+{
+  "separator": "/",
+  "classKeySeparator": "-",
+  "refinedFolderName": "refined",
+  "masterManifestFolder": "manifest",
+  "fileExtension": ".json",
+  "classManifestSchema": "class-manifest-v1",
+  "classDocumentPrefix": "class:",
+  "chapterDocumentPrefix": "chapter:",
+  "planDocumentPrefix": "plan:",
+  "plansFolderName": "plans",
+  "questionIdMarker": "-q",
+  "videoFileName": "video.mp4",
+  "posterFileName": "poster.webp",
+  "videoContentType": "video/mp4",
+  "posterContentType": "image/webp"
+}

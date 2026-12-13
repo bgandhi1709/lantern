@@ -11,7 +11,7 @@ internal static class TestServices
 {
     public static readonly IJsonService Json = new JsonService();
 
-    public static readonly ContentLayout Layout = new();
+    public static readonly ContentLayout Layout = ContentLayout.Load(Json);
 
     public static readonly IMapper Mapper = CreateMapper();
 

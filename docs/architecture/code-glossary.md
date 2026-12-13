@@ -158,9 +158,10 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 - Meaning: the Workspace prefixes (`{familyId}/`, `{familyId}/{childId}/`), the Board master names the local stack reads
   (`refined/`, `manifest/class-N.json`), the Class manifest schema id, and the class key and id of a class document in Cosmos
   DB (`cbse-3`, `class:cbse-3`). They are
-  a contract with the content in the Board containers and with what is already stored, so they are not settings (D36) and they live in one class
-  instead of as literals in the store.
-- An instance registered as a singleton in `CoreModule`, injected into `WorkspaceStore` and `ContentRepository`; a model that needs a schema id is
+  a contract with the content in the Board containers and with what is already stored, so they are not settings (D36). They live in
+  `content-layout.json` beside the class, embedded in `Lantern.Core` and read once by `ContentLayout.Load(IJsonService)`, which refuses a
+  missing or empty name (D144), instead of as literals in the store.
+- The loaded instance registered as a singleton in `CoreModule`, injected into `WorkspaceStore` and `ContentRepository`; a model that needs a schema id is
   handed it (`EnsureValid(layout.ClassManifestSchema)`). Tests that pin the real names write them as literals on purpose.
 - Not for environment values (those are Options) and not for fixed sets of values (those are enums).
 

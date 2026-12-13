@@ -34,7 +34,7 @@ public static class CoreModule
         services.TryAddSingleton<IJsonService, JsonService>();
         services.TryAddSingleton<IEmailService, AcsEmailService>();
         services.TryAddSingleton<IOneTimeCodeGenerator, OneTimeCodeGenerator>();
-        services.TryAddSingleton<ContentLayout>();
+        services.TryAddSingleton(ContentLayout.Load(new JsonService()));
         services.TryAddSingleton<IPageCalculator, PageCalculator>();
         services.TryAddScoped<IActionPublisher, ActionPublisher>();
 
