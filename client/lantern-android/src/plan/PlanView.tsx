@@ -1,26 +1,23 @@
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 
 import { ChildPill, ChildSheet } from '../home';
 import type { HomeChild } from '../home';
 import { useStrings } from '../shared/i18n';
-import { useColors } from '../shared/theme';
-import { PrimaryButton } from '../shared/ui/PrimaryButton';
 import { TopBar } from '../shared/ui/TopBar';
 import { ConceptRow } from './ConceptRow';
 import { PlanChapterCard } from './PlanChapterCard';
-import type { ChapterPlan, ConceptMedia } from './planApi';
-import type { PlanStatus } from './usePlan';
+import type { ChapterPlan } from './planApi';
+import { PlanStatusView } from './PlanStatusView';
+import type { PlanStatus } from './usePlanRequest';
 
 type Props = {
   status: PlanStatus;
   plan: ChapterPlan | null;
-  openConceptId: string | null;
-  media: ConceptMedia | null;
   activeChild: HomeChild | null;
   switcherChildren: HomeChild[];
   sheetOpen: boolean;
   onBack: () => void;
-  onToggleConcept: (conceptId: string) => void;
+  onOpenConcept: (conceptId: string) => void;
   onOpenSheet: () => void;
   onCloseSheet: () => void;
   onPickChild: (childId: string) => void;
@@ -29,31 +26,7 @@ type Props = {
 
 export function PlanView(props: Props) {
   const { plan, activeChild } = props;
-  const strings = useStrings();
-  const text = strings.plan;
-  const colors = useColors();
-
-  const empty =
-    props.status === 'loading' ? (
-      <View
-        accessible
-        accessibilityLiveRegion="polite"
-        accessibilityLabel={text.loading}
-        className="flex-row items-center gap-3 py-4"
-      >
-        <ActivityIndicator color={colors.accent} />
-        <Text className="shrink lantern-hint">{text.loading}</Text>
-      </View>
-    ) : props.status === 'no-plan' ? (
-      <Text className="lantern-card-padded lantern-intro-text">{text.noPlan}</Text>
-    ) : props.status === 'failed' ? (
-      <View className="items-start gap-3 py-2">
-        <Text accessibilityLiveRegion="polite" className="lantern-error-message">
-          {text.failed}
-        </Text>
-        <PrimaryButton label={strings.home.tryAgain} onPress={props.onTryAgain} />
-      </View>
-    ) : null;
+  const text = useStrings().plan;
 
   return (
     <View className="flex-1 bg-ground pt-safe">
@@ -65,12 +38,7 @@ export function PlanView(props: Props) {
         data={props.status === 'ready' && plan ? plan.concepts : []}
         keyExtractor={(concept) => concept.conceptId}
         renderItem={({ item }) => (
-          <ConceptRow
-            concept={item}
-            open={item.conceptId === props.openConceptId}
-            media={item.conceptId === props.openConceptId ? props.media : null}
-            onToggle={() => props.onToggleConcept(item.conceptId)}
-          />
+          <ConceptRow concept={item} onOpen={() => props.onOpenConcept(item.conceptId)} />
         )}
         ItemSeparatorComponent={() => <View className="h-2" />}
         ListHeaderComponent={
@@ -83,7 +51,7 @@ export function PlanView(props: Props) {
             </View>
           ) : null
         }
-        ListEmptyComponent={empty}
+        ListEmptyComponent={<PlanStatusView status={props.status} onTryAgain={props.onTryAgain} />}
         contentContainerClassName="px-4 pb-safe pt-1"
       />
       {activeChild ? (

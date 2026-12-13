@@ -29,6 +29,7 @@ describe('the route in front', () => {
     [['subject', '[subjectId]'], 'chapters'],
     [['chapter', '[chapterId]', 'history'], 'chapter-history'],
     [['chapter', '[chapterId]', 'plan'], 'plan'],
+    [['chapter', '[chapterId]', 'lesson'], 'lesson'],
   ])('%j is counted as the %s screen', async (segments, screen) => {
     mockSegments = segments;
 

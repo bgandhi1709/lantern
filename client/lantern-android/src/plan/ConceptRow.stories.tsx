@@ -7,13 +7,12 @@ import { ConceptRow } from './ConceptRow';
 const meta = {
   title: 'Plan/ConceptRow',
   component: ConceptRow,
-  args: { concept: SHARING_PLAN.concepts[1], open: false, media: null, onToggle: fn() },
+  args: { concept: SHARING_PLAN.concepts[1], onOpen: fn() },
 } satisfies Meta<typeof ConceptRow>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Closed: Story = {};
-export const Open: Story = { args: { open: true } };
+export const Default: Story = {};
 export const LongName: Story = { args: { concept: LONG_PLAN.concepts[0] } };

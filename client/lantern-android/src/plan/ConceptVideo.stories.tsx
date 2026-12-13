@@ -18,4 +18,4 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const PosterThatFailsToLoad: Story = {};
+export const LoopingWithPoster: Story = {};

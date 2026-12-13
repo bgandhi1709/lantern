@@ -3,6 +3,7 @@ using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
 using Lantern.Repository;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Lantern.Api.Tests.Storage;
 
@@ -17,7 +18,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
 
     private static readonly Subject EnglishSubject = new("english", "English", "english", English.Length);
 
-    private ContentRepository Repository => new(cosmos.Content, TestServices.Json, TestServices.Layout);
+    private ContentRepository Repository => new(cosmos.Content, TestServices.Json, TestServices.Layout, new MemoryCache(new MemoryCacheOptions()));
 
     [Fact]
     public async Task ClassAsync_AClassThatIsLoaded_ReturnsItsManifest()
@@ -30,6 +31,32 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         var subject = Assert.Single(manifest.Subjects);
         Assert.Equal(("english", "English", "english", 2), (subject.SubjectId, subject.Name, subject.Icon, subject.ChapterCount));
         Assert.Equal(English, subject.Chapters);
+    }
+
+    [Fact]
+    public async Task ClassAsync_ReadTwice_KeepsTheFirstReadForTheLifeOfTheProcess()
+    {
+        var repository = Repository;
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 6, (EnglishSubject, English));
+        await repository.ClassAsync(BoardType.Ssc, 6, CancellationToken.None);
+        await ContentSeed.RemoveClassAsync(cosmos.Content, BoardType.Ssc, 6);
+
+        var manifest = await repository.ClassAsync(BoardType.Ssc, 6, CancellationToken.None);
+
+        Assert.Equal(["english"], manifest.Subjects.Select(subject => subject.SubjectId));
+    }
+
+    [Fact]
+    public async Task PlanAsync_AChapterWithNoPlanYet_IsReadAgainNextTime_SoALaterPlanShows()
+    {
+        var repository = Repository;
+        await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Cbse, 7);
+        Assert.Null(await repository.PlanAsync(BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None));
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 7);
+
+        var plan = await repository.PlanAsync(BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None);
+
+        Assert.Equal(2, plan.Count);
     }
 
     [Fact]

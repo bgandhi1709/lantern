@@ -683,3 +683,21 @@ Video and poster go through the API (`/concepts/{id}/video` and `/poster`), not 
 
 Every Chapter card's button reads Open Plan, whatever the Chapter's state, until Attempt and Check exist. Picking another Child on the Plan screen goes back to Chapters, which switches to that Child there.
 
+### D142. A Concept reads as pages; its video loops on its own and is cached on the phone; the poster is sent as a list (issue #225; amends D141)
+
+The founder tried the read-only Plan on UAT and found the accordion hard for a mother to read. The Plan screen is now a plain list of Concepts. A Concept opens full screen as pages, like the earlier Lesson board: a first page with the video, Summary, For you and Watch out, then one page each for Explain it, How the book shows it, Do it together and Quick check, and a last page with Recall. Back and Next turn the pages. The last page offers Next Concept, or Back to the Plan on the last Concept. Nothing is marked taught.
+
+The Plan videos are 28-second slideshows of four stills with no sound, so a play button looked broken. The video now sits at the top of the first page, starts on its own, loops and is muted, with no controls. The poster shows until the first frame plays, stays if the video fails, and is all that shows when the phone asks for reduced motion.
+
+With caching off, the player threw away what it had played, so every loop fetched the file again: about 4 requests and 100 KB every 28 seconds, each with the sign-in and Family checks. That reverses D141's "no cache on the phone" for the video. `expo-video`'s own cache is on, capped at 100 MB (about 800 videos) and emptied least recently used first. It holds book content shared by every Family, nothing personal. It lives in the app's cache folder, where Android may clear it and uninstalling removes it. The API keeps `Cache-Control: no-store`, so no shared cache on the way keeps a copy.
+
+React Native 0.86's Android `Image` sends request headers only when `source` is a list, so the poster is passed as a one-item list. Passed as a single object, it went out without the token and came back 401.
+
+### D143. The API keeps base content in memory; the phone loads a Plan once and fetches its videos on entry (issue #225; applies D82)
+
+Diagnostics on UAT showed the content reads repeating. Every Plan, video and poster request read the class document and both Plan documents from Cosmos DB again, and opening each Concept loaded the whole Plan again. The pre-built Plans are the same for every Child until custom Plans exist, and content changes only with a release, so D82's rule applies: keep it for the life of the process.
+
+`ContentRepository` keeps each Class manifest and joined Plan it finds in the framework's `IMemoryCache`, with no expiry. That is about 700 Plans and a few dozen manifests at most, so there is no size limit, which would also bind every other user of the shared cache. A Plan or Class not found is not kept, so content loaded later shows without a restart; a release starts a new process. EF Core has no result cache of its own, and Cosmos DB's integrated cache needs a paid dedicated gateway, so the framework cache is the built-in choice. The Cosmos DB reads stay as Microsoft recommends: one client, point reads by id and partition key, the stream API.
+
+On the phone, `planKeeper` loads a Chapter's Plan once and keeps the last five in memory, so Concept pages, Next Concept and Back make no API call. Nothing is written to storage. Video stays on its own endpoint because it is the heavy file. Entering a Plan fetches the Concepts' videos one at a time into `expo-video`'s cache (D142) with a hidden player that is released once the file is buffered, so a Concept's video plays from the phone. It fetches nothing when the phone asks for reduced motion, and stops when the Parent leaves the Plan.
+

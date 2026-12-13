@@ -7,14 +7,45 @@ using Lantern.Core.Service;
 using Lantern.Core.Storage;
 using Lantern.Repository.Documents;
 using Microsoft.Azure.Cosmos;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Lantern.Repository;
 
-internal sealed class ContentRepository(Container content, IJsonService json, ContentLayout layout) : IContentRepository
+internal sealed class ContentRepository(Container content, IJsonService json, ContentLayout layout, IMemoryCache kept) : IContentRepository
 {
-    public async Task<ClassManifest> ClassAsync(BoardType board, int classLevel, CancellationToken cancellationToken)
+    public Task<ClassManifest> ClassAsync(BoardType board, int classLevel, CancellationToken cancellationToken)
     {
         var classKey = layout.ClassKey(board, classLevel);
+
+        return KeptAsync($"content:class:{classKey}", () => ReadClassAsync(classKey, cancellationToken));
+    }
+
+    public Task<IReadOnlyList<PlanConcept>> PlanAsync(BoardType board, int classLevel, string chapterId, CancellationToken cancellationToken)
+    {
+        var classKey = layout.ClassKey(board, classLevel);
+
+        return KeptAsync($"content:plan:{classKey}/{chapterId}", () => ReadPlanAsync(classKey, chapterId, cancellationToken));
+    }
+
+    private async Task<T> KeptAsync<T>(string key, Func<Task<T>> read)
+        where T : class
+    {
+        if (kept.TryGetValue(key, out T value))
+        {
+            return value;
+        }
+
+        value = await read();
+        if (value is not null)
+        {
+            kept.Set(key, value);
+        }
+
+        return value;
+    }
+
+    private async Task<ClassManifest> ReadClassAsync(string classKey, CancellationToken cancellationToken)
+    {
         using var response = await content.ReadItemStreamAsync(layout.ClassDocumentId(classKey), new PartitionKey(classKey), cancellationToken: cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
@@ -32,9 +63,8 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
         return manifest.EnsureChaptersMatchCounts();
     }
 
-    public async Task<IReadOnlyList<PlanConcept>> PlanAsync(BoardType board, int classLevel, string chapterId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<PlanConcept>> ReadPlanAsync(string classKey, string chapterId, CancellationToken cancellationToken)
     {
-        var classKey = layout.ClassKey(board, classLevel);
         var plan = await ReadAsync<PlanDocument>(layout.PlanDocumentId(chapterId), classKey, cancellationToken);
         if (plan is null)
         {

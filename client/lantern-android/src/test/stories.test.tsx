@@ -301,6 +301,7 @@ const withoutStory: Record<string, string> = {
   'home/ChaptersScreen.tsx': 'container for ChaptersView, which has the stories',
   'home/ChapterHistoryScreen.tsx': 'container for ChapterHistoryView, which has the stories',
   'plan/PlanScreen.tsx': 'container for PlanView, which has the stories',
+  'plan/LessonScreen.tsx': 'container for LessonView, which has the stories',
   'plan/ConceptVideoPlayer.tsx':
     'the native player shown inside ConceptVideo once the poster is pressed; it needs a real video',
   'home/homeIcons.tsx': 'SVG parts used by the Home components',

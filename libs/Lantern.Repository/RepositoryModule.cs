@@ -9,6 +9,7 @@ using Lantern.Repository.UnitOfWork;
 using Mapster;
 using Microsoft.Azure.Cosmos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -68,6 +69,7 @@ public static class RepositoryModule
         services.TryAddScoped<IRepositoryBase<Core.Models.Family>>(serviceProvider => serviceProvider.GetRequiredService<IFamilyRepository>());
         services.TryAddScoped<IActionLedger, ActionLedger>();
         services.TryAddScoped<IProgressRepository, ProgressRepository>();
+        services.AddMemoryCache();
         services.TryAddScoped<IContentRepository>(serviceProvider =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<CosmosOptions>>().Value;
@@ -75,7 +77,8 @@ public static class RepositoryModule
             return new ContentRepository(
                 serviceProvider.GetRequiredService<CosmosClient>().GetContainer(options.Database, options.ContentContainer),
                 serviceProvider.GetRequiredService<IJsonService>(),
-                serviceProvider.GetRequiredService<ContentLayout>()
+                serviceProvider.GetRequiredService<ContentLayout>(),
+                serviceProvider.GetRequiredService<IMemoryCache>()
             );
         });
         services.AddSingleton<IRegister, RepositoryProfile>();

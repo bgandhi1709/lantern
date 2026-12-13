@@ -4,9 +4,14 @@ import { tapped } from '../shared/analytics';
 import { PlanView } from './PlanView';
 import { usePlan } from './usePlan';
 
-type Props = { childId: string; chapterId: string; onBack: () => void };
+type Props = {
+  childId: string;
+  chapterId: string;
+  onBack: () => void;
+  onOpenConcept: (conceptId: string) => void;
+};
 
-export function PlanScreen({ childId, chapterId, onBack }: Props) {
+export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props) {
   const plan = usePlan(childId, chapterId);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -14,13 +19,11 @@ export function PlanScreen({ childId, chapterId, onBack }: Props) {
     <PlanView
       status={plan.status}
       plan={plan.plan}
-      openConceptId={plan.openConceptId}
-      media={plan.media}
       activeChild={plan.activeChild}
       switcherChildren={plan.children}
       sheetOpen={sheetOpen}
       onBack={onBack}
-      onToggleConcept={tapped('open-concept', plan.toggleConcept)}
+      onOpenConcept={tapped('open-concept', onOpenConcept)}
       onOpenSheet={() => setSheetOpen(true)}
       onCloseSheet={() => setSheetOpen(false)}
       onPickChild={tapped('switch-child', async (id: string) => {

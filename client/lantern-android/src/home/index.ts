@@ -7,3 +7,4 @@ export { fetchUnlockedFamily } from './unlockedFamily';
 export type { HomeChild } from './useHome';
 export { ChildPill } from './ChildPill';
 export { ChildSheet } from './ChildSheet';
+export { ChevronRightIcon } from './homeIcons';

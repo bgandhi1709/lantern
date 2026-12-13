@@ -1,17 +1,22 @@
 import '@testing-library/react-native/matchers';
-import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+
+import { AccessibilityInfo } from 'react-native';
 
 import { api, ApiError } from '../shared/api';
 import { clearAll, readValue } from '../shared/storage';
+import { createVideoPlayer } from '../test/fakeExpoVideo';
 import { AARYA, ROHAN, answerLikeTheApi, registerFamilyOnThisPhone } from '../test/fakeFamily';
 import { fakeRestoredSession } from '../test/fakeFirebaseAuth';
-import { playerStatus } from '../test/fakeExpoVideo';
+import { LessonScreen } from './LessonScreen';
+import { forgetPlans } from './planKeeper';
 import { PlanScreen } from './PlanScreen';
 
 jest.mock('../shared/api', () => jest.requireActual('../test/fakeApiModule'));
 
 const get = api.get as jest.Mock;
 const onBack = jest.fn();
+const onOpenConcept = jest.fn();
 
 async function openPlan(answerPlan?: () => unknown) {
   answerLikeTheApi(get, await registerFamilyOnThisPhone());
@@ -23,16 +28,28 @@ async function openPlan(answerPlan?: () => unknown) {
   }
   fakeRestoredSession();
   const user = userEvent.setup();
-  await render(<PlanScreen childId={AARYA} chapterId="zzbk101" onBack={onBack} />);
+  await render(
+    <PlanScreen
+      childId={AARYA}
+      chapterId="zzbk101"
+      onBack={onBack}
+      onOpenConcept={onOpenConcept}
+    />,
+  );
   return { user };
 }
+
+const planCalls = () => get.mock.calls.filter(([path]: [string]) => path.endsWith('/plan')).length;
 
 const conceptRow = (name: RegExp) => screen.getByRole('button', { name });
 
 beforeEach(async () => {
   await clearAll();
+  forgetPlans();
   get.mockReset();
   onBack.mockReset();
+  onOpenConcept.mockReset();
+  createVideoPlayer.mockClear();
 });
 
 describe('Plan', () => {
@@ -56,86 +73,57 @@ describe('Plan', () => {
     );
   });
 
-  it('opens a Concept in place with every part of the Plan, in order', async () => {
+  it('opens the tapped Concept', async () => {
     const { user } = await openPlan();
     await screen.findByText('Sharing Fairly');
 
     await user.press(conceptRow(/^Concept 2, Leftovers/));
 
-    const labels = screen.getAllByRole('header').map((header) => header.props.children);
-    expect(labels).toEqual(
-      expect.arrayContaining([
-        'Summary',
-        'Explain it',
-        'How the book shows it',
-        'Do it together',
-        'Watch out',
-        'For you',
-        'Quick check',
+    expect(onOpenConcept).toHaveBeenCalledWith('zzbk101-c2');
+  });
+
+  it('loads the Plan once: opening a Concept after it asks the API for nothing more', async () => {
+    await openPlan();
+    await screen.findByText('Sharing Fairly');
+
+    await render(
+      <LessonScreen childId={AARYA} chapterId="zzbk101" conceptId="zzbk101-c2" onClose={onBack} />,
+    );
+
+    expect(screen.getByText('Before you start')).toBeOnTheScreen();
+    expect(planCalls()).toBe(1);
+  });
+
+  it('starts fetching the Concepts’ videos into the cache when the Plan opens, one at a time', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+    await openPlan();
+    await screen.findByText('Sharing Fairly');
+
+    await waitFor(() => expect(createVideoPlayer).toHaveBeenCalledTimes(2));
+    expect(
+      createVideoPlayer.mock.calls.map(([source]) => [
+        source.uri.split('/').at(-2),
+        source.useCaching,
       ]),
-    );
-    expect(screen.getByText('A picture of plates and spoons in rows.')).toBeOnTheScreen();
-    expect(screen.getByText('How many does each cup get?')).toBeOnTheScreen();
-    expect(screen.getByText('Answer: Three each.')).toBeOnTheScreen();
-    expect(screen.getByText('Try at home: Share nine spoons.')).toBeOnTheScreen();
-    expect(screen.getByText('Answer: Nothing is left.')).toBeOnTheScreen();
-    expect(screen.getAllByText(/^Try at home/)).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /^Play the video/ })).toBeNull();
-  });
-
-  it('keeps one Concept open at a time, and a second tap closes it', async () => {
-    const { user } = await openPlan();
-    await screen.findByText('Sharing Fairly');
-
-    await user.press(conceptRow(/^Concept 1, Equal shares/));
-    await user.press(conceptRow(/^Concept 2, Leftovers/));
-    expect(screen.getAllByText('Ask how many each cup has now.')).toHaveLength(1);
-    expect(conceptRow(/^Concept 2/)).toBeExpanded();
-    expect(conceptRow(/^Concept 1/)).toBeCollapsed();
-
-    await user.press(conceptRow(/^Concept 2, Leftovers/));
-    expect(screen.queryByText('Ask how many each cup has now.')).toBeNull();
-  });
-
-  it('plays a Concept’s video from its poster, with the token in a header', async () => {
-    const { user } = await openPlan();
-    await screen.findByText('Sharing Fairly');
-
-    await user.press(conceptRow(/^Concept 1, Equal shares/));
-    await user.press(
-      await screen.findByRole('button', { name: 'Play the video for Equal shares' }),
-    );
-
-    expect(screen.getByTestId('concept-video')).toBeOnTheScreen();
-    expect(api.source).toHaveBeenCalledWith(
-      `/v1/children/${AARYA}/chapters/zzbk101/concepts/zzbk101-c1/video`,
+    ).toEqual([
+      ['zzbk101-c1', true],
+      ['zzbk101-c3', true],
+    ]);
+    expect(createVideoPlayer.mock.calls[0][0].headers).toEqual({
+      Authorization: 'Bearer test-token',
+    });
+    await waitFor(() =>
+      createVideoPlayer.mock.results.forEach(({ value }) =>
+        expect(value.release).toHaveBeenCalled(),
+      ),
     );
   });
 
-  it('drops a video that fails to play, and keeps the Concept’s text', async () => {
-    const { user } = await openPlan();
+  it('fetches no videos when the phone asks for reduced motion', async () => {
+    await openPlan();
     await screen.findByText('Sharing Fairly');
-    await user.press(conceptRow(/^Concept 1, Equal shares/));
-    await user.press(
-      await screen.findByRole('button', { name: 'Play the video for Equal shares' }),
-    );
 
-    await act(async () => playerStatus('error'));
-
-    expect(screen.queryByTestId('concept-video')).toBeNull();
-    expect(screen.getByText('Ask how many each cup has now.')).toBeOnTheScreen();
-  });
-
-  it('drops a poster that fails to load, and keeps the Concept’s text', async () => {
-    const { user } = await openPlan();
-    await screen.findByText('Sharing Fairly');
-    await user.press(conceptRow(/^Concept 1, Equal shares/));
-    await screen.findByRole('button', { name: 'Play the video for Equal shares' });
-
-    await fireEvent(screen.getByTestId('concept-poster'), 'error');
-
-    expect(screen.queryByRole('button', { name: /^Play the video/ })).toBeNull();
-    expect(screen.getByText('Ask how many each cup has now.')).toBeOnTheScreen();
+    expect(createVideoPlayer).not.toHaveBeenCalled();
   });
 
   it('says so when the Chapter has no Plan', async () => {

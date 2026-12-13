@@ -139,18 +139,6 @@ export const ChevronDownIcon = () => (
   </LineIcon>
 );
 
-const PLAY_ICON_SIZE = 56;
-
-export function PlayIcon() {
-  const colors = useColors();
-  return (
-    <Svg width={PLAY_ICON_SIZE} height={PLAY_ICON_SIZE} viewBox="0 0 56 56">
-      <Circle cx={28} cy={28} r={28} fill={colors.primary} />
-      <Path d="M23 18l15 10-15 10z" fill={colors.onPrimary} />
-    </Svg>
-  );
-}
-
 const GOOGLE_G_SIZE = 20;
 
 export function GoogleG() {
