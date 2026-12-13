@@ -212,7 +212,8 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 **Content repository** (`ContentRepository`, no base class) **(tested: the only Cosmos DB client holder)**
 - Meaning: reads the `content` container by id and partition, never by query, with the stream API, and deserializes through
   `IJsonService`. It refuses a document with no manifest, an unknown schema or counts that do not match. It keeps each Class manifest
-  and Plan it found in the framework's `IMemoryCache` for the life of the process (D82, D143); content not found is read again next time. Registered scoped in
+  and Plan it found per Family in its own size-limited `MemoryCache` (D143): half the Class's Chapters per Family, most
+  recently opened first (`FamilyCache`), dropped after 30 minutes unused or when the Family is erased; content not found is read again next time. Registered scoped in
   `RepositoryModule` over the singleton `CosmosClient`, which signs in with the managed identity, or with the emulator key when `Cosmos:Key` is set.
 
 **Document** (`{Kind}Document`, `Documents/`, internal)

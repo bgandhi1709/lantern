@@ -88,9 +88,9 @@ internal sealed class SubjectService(
     {
         var child = await ActiveChildAsync(childId, cancellationToken);
         var board = (await families.SingleAsync(child.FamilyId, cancellationToken)).Board;
-        var place = (await content.ClassAsync(board, child.ClassLevel, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
+        var place = (await content.ClassAsync(child.FamilyId, board, child.ClassLevel, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
         var concepts =
-            await content.PlanAsync(board, child.ClassLevel, place.Chapter.ChapterId, cancellationToken) ?? throw new LanternException(LanternErrorCode.PlanNotFound);
+            await content.PlanAsync(child.FamilyId, board, child.ClassLevel, place.Chapter.ChapterId, cancellationToken) ?? throw new LanternException(LanternErrorCode.PlanNotFound);
 
         return (child, board, place, concepts);
     }
@@ -103,5 +103,5 @@ internal sealed class SubjectService(
     }
 
     private async Task<ClassManifest> ClassAsync(Child child, CancellationToken cancellationToken) =>
-        await content.ClassAsync((await families.SingleAsync(child.FamilyId, cancellationToken)).Board, child.ClassLevel, cancellationToken);
+        await content.ClassAsync(child.FamilyId, (await families.SingleAsync(child.FamilyId, cancellationToken)).Board, child.ClassLevel, cancellationToken);
 }

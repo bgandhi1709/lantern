@@ -38,20 +38,25 @@ internal static class PlanSeed
     public static Task PutAsync(Container content, BoardType board, int classLevel) =>
         PutAsync(content, board, classLevel, Plan(), RefinedChapter());
 
-    public static async Task PutAsync(Container content, BoardType board, int classLevel, JsonObject plan, JsonObject refined)
+    public static Task PutAsync(Container content, BoardType board, int classLevel, JsonObject plan, JsonObject refined) =>
+        PutAsync(content, board, classLevel, Chapter, plan, refined);
+
+    public static async Task PutAsync(Container content, BoardType board, int classLevel, string chapter, JsonObject plan, JsonObject refined)
     {
         var classKey = ClassKey(board, classLevel);
-        await UpsertAsync(content, classKey, Document($"plan:{Chapter}", "plan", classKey, "plan", plan));
+        await UpsertAsync(content, classKey, Document($"plan:{chapter}", "plan", classKey, "plan", plan));
         if (refined is not null)
         {
-            await UpsertAsync(content, classKey, Document($"chapter:{Chapter}", "chapter", classKey, "refined", refined));
+            await UpsertAsync(content, classKey, Document($"chapter:{chapter}", "chapter", classKey, "refined", refined));
         }
     }
 
-    public static async Task RemoveAsync(Container content, BoardType board, int classLevel)
+    public static Task RemoveAsync(Container content, BoardType board, int classLevel) => RemoveAsync(content, board, classLevel, Chapter);
+
+    public static async Task RemoveAsync(Container content, BoardType board, int classLevel, string chapter)
     {
         var classKey = ClassKey(board, classLevel);
-        foreach (var id in new[] { $"plan:{Chapter}", $"chapter:{Chapter}" })
+        foreach (var id in new[] { $"plan:{chapter}", $"chapter:{chapter}" })
         {
             using var response = await content.DeleteItemStreamAsync(id, new PartitionKey(classKey));
             if (response.StatusCode != HttpStatusCode.NotFound)

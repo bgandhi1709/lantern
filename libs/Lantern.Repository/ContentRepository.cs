@@ -8,41 +8,95 @@ using Lantern.Core.Storage;
 using Lantern.Repository.Documents;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Primitives;
 
 namespace Lantern.Repository;
 
 internal sealed class ContentRepository(Container content, IJsonService json, ContentLayout layout, IMemoryCache kept) : IContentRepository
 {
-    public Task<ClassManifest> ClassAsync(BoardType board, int classLevel, CancellationToken cancellationToken)
+    public const string CacheKey = "content";
+
+    private const int PlansKeptPerClassDivisor = 2;
+    private static readonly TimeSpan KeptWhileUnused = TimeSpan.FromMinutes(30);
+
+    public async Task<ClassManifest> ClassAsync(Guid familyId, BoardType board, int classLevel, CancellationToken cancellationToken)
     {
         var classKey = layout.ClassKey(board, classLevel);
+        var key = $"{FamilyKey(familyId)}:class:{classKey}";
+        var family = FamilyOf(familyId);
+        if (kept.TryGetValue(key, out ClassManifest manifest))
+        {
+            return manifest;
+        }
 
-        return KeptAsync($"content:class:{classKey}", () => ReadClassAsync(classKey, cancellationToken));
+        manifest = await ReadClassAsync(classKey, cancellationToken);
+        kept.Set(key, manifest, EntryFor(family));
+
+        return manifest;
     }
 
-    public Task<IReadOnlyList<PlanConcept>> PlanAsync(BoardType board, int classLevel, string chapterId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PlanConcept>> PlanAsync(Guid familyId, BoardType board, int classLevel, string chapterId, CancellationToken cancellationToken)
     {
         var classKey = layout.ClassKey(board, classLevel);
+        var key = $"{FamilyKey(familyId)}:plan:{classKey}/{chapterId}";
+        var family = FamilyOf(familyId);
+        if (kept.TryGetValue(key, out IReadOnlyList<PlanConcept> plan))
+        {
+            family.Keep(classKey, key, int.MaxValue);
+            return plan;
+        }
 
-        return KeptAsync($"content:plan:{classKey}/{chapterId}", () => ReadPlanAsync(classKey, chapterId, cancellationToken));
+        plan = await ReadPlanAsync(classKey, chapterId, cancellationToken);
+        if (plan is null)
+        {
+            return null;
+        }
+
+        var manifest = await ClassAsync(familyId, board, classLevel, cancellationToken);
+        var limit = Math.Max(1, manifest.Subjects.Sum(subject => subject.ChapterCount) / PlansKeptPerClassDivisor);
+        var entry = EntryFor(family);
+        entry.RegisterPostEvictionCallback((_, _, _, _) => family.Drop(classKey, key));
+        kept.Set(key, plan, entry);
+        foreach (var evicted in family.Keep(classKey, key, limit))
+        {
+            kept.Remove(evicted);
+        }
+
+        return plan;
     }
 
-    private async Task<T> KeptAsync<T>(string key, Func<Task<T>> read)
-        where T : class
+    public void ForgetFamily(Guid familyId)
     {
-        if (kept.TryGetValue(key, out T value))
+        if (kept.TryGetValue(FamilyKey(familyId), out FamilyCache family))
         {
-            return value;
+            family.Expiry.Cancel();
         }
-
-        value = await read();
-        if (value is not null)
-        {
-            kept.Set(key, value);
-        }
-
-        return value;
     }
+
+    private static string FamilyKey(Guid familyId) => $"content:{familyId:N}";
+
+    private static MemoryCacheEntryOptions EntryFor(FamilyCache family)
+    {
+        var entry = new MemoryCacheEntryOptions { SlidingExpiration = KeptWhileUnused, Size = 1 };
+        entry.AddExpirationToken(new CancellationChangeToken(family.Expiry.Token));
+
+        return entry;
+    }
+
+    private FamilyCache FamilyOf(Guid familyId) =>
+        kept.GetOrCreate(
+            FamilyKey(familyId),
+            entry =>
+            {
+                var family = new FamilyCache();
+                entry.SlidingExpiration = KeptWhileUnused;
+                entry.Size = 0;
+                entry.AddExpirationToken(new CancellationChangeToken(family.Expiry.Token));
+                entry.RegisterPostEvictionCallback((_, _, _, _) => family.Expiry.Cancel());
+
+                return family;
+            }
+        );
 
     private async Task<ClassManifest> ReadClassAsync(string classKey, CancellationToken cancellationToken)
     {

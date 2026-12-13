@@ -693,11 +693,18 @@ With caching off, the player threw away what it had played, so every loop fetche
 
 React Native 0.86's Android `Image` sends request headers only when `source` is a list, so the poster is passed as a one-item list. Passed as a single object, it went out without the token and came back 401.
 
-### D143. The API keeps base content in memory; the phone loads a Plan once and fetches its videos on entry (issue #225; applies D82)
+### D143. The API keeps content per Family, capped; the phone loads a Plan once and fetches its videos on entry (issue #225; narrows D82)
 
-Diagnostics on UAT showed the content reads repeating. Every Plan, video and poster request read the class document and both Plan documents from Cosmos DB again, and opening each Concept loaded the whole Plan again. The pre-built Plans are the same for every Child until custom Plans exist, and content changes only with a release, so D82's rule applies: keep it for the life of the process.
+Diagnostics on UAT showed the content reads repeating. Every Plan, video and poster request read the class document and both Plan documents from Cosmos DB again, and opening each Concept loaded the whole Plan again.
 
-`ContentRepository` keeps each Class manifest and joined Plan it finds in the framework's `IMemoryCache`, with no expiry. That is about 700 Plans and a few dozen manifests at most, so there is no size limit, which would also bind every other user of the shared cache. A Plan or Class not found is not kept, so content loaded later shows without a restart; a release starts a new process. EF Core has no result cache of its own, and Cosmos DB's integrated cache needs a paid dedicated gateway, so the framework cache is the built-in choice. The Cosmos DB reads stay as Microsoft recommends: one client, point reads by id and partition key, the stream API.
+The founder chose a cache per Family rather than one for the whole process. Each Family's content stays its own, so nothing can be served across Families, and it is the base for custom Plans: a Parent can reopen the same Plan without generating it again. `ContentRepository` keeps each Class manifest and joined Plan it finds under the Family's key in a dedicated `MemoryCache`. The shared `IMemoryCache` is left without a size limit. The cache has three limits:
+
+- **Per Family and Class:** a Family keeps at most half of its Class's Chapters (`FamilyCache`, most recently opened first). Opening one more drops the Chapter opened longest ago.
+- **Unused content:** an entry is dropped after 30 minutes without use by its Family.
+- **Whole cache:** the cache holds at most 2,000 entries, so it can never take the API's memory.
+
+Erasing a Family drops everything it kept at once. Content not found is not kept, so a Plan loaded later shows at once. D82's keep-for-the-process rule no longer applies to content.
+
+EF Core has no result cache of its own, and Cosmos DB's integrated cache needs a paid dedicated gateway, so the framework's `MemoryCache` is the built-in choice. The Cosmos DB reads stay as Microsoft recommends: one client, point reads by id and partition key, the stream API.
 
 On the phone, `planKeeper` loads a Chapter's Plan once and keeps the last five in memory, so Concept pages, Next Concept and Back make no API call. Nothing is written to storage. Video stays on its own endpoint because it is the heavy file. Entering a Plan fetches the Concepts' videos one at a time into `expo-video`'s cache (D142) with a hidden player that is released once the file is buffered, so a Concept's video plays from the phone. It fetches nothing when the phone asks for reduced motion, and stops when the Parent leaves the Plan.
-

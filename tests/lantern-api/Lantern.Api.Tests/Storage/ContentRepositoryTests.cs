@@ -16,16 +16,19 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         new("ssc1-english-02", "ssc1-english", 2, "Unit Two", "Colours, numbers and the family."),
     ];
 
+    private static readonly Guid Aarya = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
+    private static readonly Guid Rohan = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000002");
+
     private static readonly Subject EnglishSubject = new("english", "English", "english", English.Length);
 
-    private ContentRepository Repository => new(cosmos.Content, TestServices.Json, TestServices.Layout, new MemoryCache(new MemoryCacheOptions()));
+    private ContentRepository Repository => new(cosmos.Content, TestServices.Json, TestServices.Layout, new MemoryCache(new MemoryCacheOptions { SizeLimit = 100 }));
 
     [Fact]
     public async Task ClassAsync_AClassThatIsLoaded_ReturnsItsManifest()
     {
         await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 1, (EnglishSubject, English));
 
-        var manifest = await Repository.ClassAsync(BoardType.Ssc, 1, CancellationToken.None);
+        var manifest = await Repository.ClassAsync(Aarya, BoardType.Ssc, 1, CancellationToken.None);
 
         Assert.Equal(1, manifest.Class);
         var subject = Assert.Single(manifest.Subjects);
@@ -34,29 +37,61 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
     }
 
     [Fact]
-    public async Task ClassAsync_ReadTwice_KeepsTheFirstReadForTheLifeOfTheProcess()
+    public async Task ClassAsync_ReadTwiceByOneFamily_KeepsTheFirstRead_ButAnotherFamilyReadsItsOwn()
     {
         var repository = Repository;
         await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 6, (EnglishSubject, English));
-        await repository.ClassAsync(BoardType.Ssc, 6, CancellationToken.None);
+        await repository.ClassAsync(Aarya, BoardType.Ssc, 6, CancellationToken.None);
         await ContentSeed.RemoveClassAsync(cosmos.Content, BoardType.Ssc, 6);
 
-        var manifest = await repository.ClassAsync(BoardType.Ssc, 6, CancellationToken.None);
+        var kept = await repository.ClassAsync(Aarya, BoardType.Ssc, 6, CancellationToken.None);
 
-        Assert.Equal(["english"], manifest.Subjects.Select(subject => subject.SubjectId));
+        Assert.Equal(["english"], kept.Subjects.Select(subject => subject.SubjectId));
+        await Assert.ThrowsAsync<LanternException>(() => repository.ClassAsync(Rohan, BoardType.Ssc, 6, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ForgetFamily_DropsEverythingTheFamilyKept()
+    {
+        var repository = Repository;
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 8, (EnglishSubject, English));
+        await repository.ClassAsync(Aarya, BoardType.Ssc, 8, CancellationToken.None);
+        await ContentSeed.RemoveClassAsync(cosmos.Content, BoardType.Ssc, 8);
+
+        repository.ForgetFamily(Aarya);
+
+        await Assert.ThrowsAsync<LanternException>(() => repository.ClassAsync(Aarya, BoardType.Ssc, 8, CancellationToken.None));
     }
 
     [Fact]
     public async Task PlanAsync_AChapterWithNoPlanYet_IsReadAgainNextTime_SoALaterPlanShows()
     {
         var repository = Repository;
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Cbse, 7, (EnglishSubject, English));
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Cbse, 7);
-        Assert.Null(await repository.PlanAsync(BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None));
+        Assert.Null(await repository.PlanAsync(Aarya, BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None));
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 7);
 
-        var plan = await repository.PlanAsync(BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None);
+        var plan = await repository.PlanAsync(Aarya, BoardType.Cbse, 7, PlanSeed.Chapter, CancellationToken.None);
 
         Assert.Equal(2, plan.Count);
+    }
+
+    [Fact]
+    public async Task PlanAsync_KeepsHalfTheClassesChapters_DroppingTheOneOpenedLongestAgo()
+    {
+        const string Other = "zzbk102";
+        var repository = Repository;
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 9, (EnglishSubject, English));
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Ssc, 9, PlanSeed.Chapter, PlanSeed.Plan(), PlanSeed.RefinedChapter());
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Ssc, 9, Other, PlanSeed.Plan(), PlanSeed.RefinedChapter());
+        await repository.PlanAsync(Aarya, BoardType.Ssc, 9, PlanSeed.Chapter, CancellationToken.None);
+        await repository.PlanAsync(Aarya, BoardType.Ssc, 9, Other, CancellationToken.None);
+        await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 9, PlanSeed.Chapter);
+        await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 9, Other);
+
+        Assert.NotNull(await repository.PlanAsync(Aarya, BoardType.Ssc, 9, Other, CancellationToken.None));
+        Assert.Null(await repository.PlanAsync(Aarya, BoardType.Ssc, 9, PlanSeed.Chapter, CancellationToken.None));
     }
 
     [Fact]
@@ -81,7 +116,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
     {
         await ContentSeed.PutClassRawAsync(cosmos.Content, BoardType.Cbse, 10, ContentSeed.ManifestJson("class-manifest-v9", "cbse", 10, (EnglishSubject, English)));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.ClassAsync(BoardType.Cbse, 10, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.ClassAsync(Aarya, BoardType.Cbse, 10, CancellationToken.None));
     }
 
     [Fact]
@@ -90,7 +125,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         var manifest = ContentSeed.ManifestJson("class-manifest-v1", "cbse", 2, (EnglishSubject, English)).Replace("\"chapterCount\":2", "\"chapterCount\":5", StringComparison.Ordinal);
         await ContentSeed.PutClassRawAsync(cosmos.Content, BoardType.Cbse, 2, manifest);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.ClassAsync(BoardType.Cbse, 2, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.ClassAsync(Aarya, BoardType.Cbse, 2, CancellationToken.None));
     }
 
     [Fact]
@@ -98,15 +133,16 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
     {
         await ContentSeed.PutClassRawAsync(cosmos.Content, BoardType.Ssc, 5, "null");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.ClassAsync(BoardType.Ssc, 5, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.ClassAsync(Aarya, BoardType.Ssc, 5, CancellationToken.None));
     }
 
     [Fact]
     public async Task PlanAsync_JoinsThePlanWithItsRefinedChapter_InThePlansOrder()
     {
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Cbse, 6, (EnglishSubject, English));
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 6);
 
-        var concepts = await Repository.PlanAsync(BoardType.Cbse, 6, PlanSeed.Chapter, CancellationToken.None);
+        var concepts = await Repository.PlanAsync(Aarya, BoardType.Cbse, 6, PlanSeed.Chapter, CancellationToken.None);
 
         Assert.Equal([PlanSeed.First, PlanSeed.Second], concepts.Select(concept => concept.ConceptId));
         var first = concepts[0];
@@ -129,7 +165,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
     {
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 6);
 
-        Assert.Null(await Repository.PlanAsync(BoardType.Ssc, 6, PlanSeed.Chapter, CancellationToken.None));
+        Assert.Null(await Repository.PlanAsync(Aarya, BoardType.Ssc, 6, PlanSeed.Chapter, CancellationToken.None));
     }
 
     [Fact]
@@ -138,7 +174,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 7);
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 7);
 
-        Assert.Null(await Repository.PlanAsync(BoardType.Ssc, 7, PlanSeed.Chapter, CancellationToken.None));
+        Assert.Null(await Repository.PlanAsync(Aarya, BoardType.Ssc, 7, PlanSeed.Chapter, CancellationToken.None));
     }
 
     [Fact]
@@ -148,7 +184,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         plan["concepts"]![0]!["recall"] = new System.Text.Json.Nodes.JsonArray("zzbk101-c1-q9");
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 1, plan, PlanSeed.RefinedChapter());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(BoardType.Cbse, 1, PlanSeed.Chapter, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(Aarya, BoardType.Cbse, 1, PlanSeed.Chapter, CancellationToken.None));
     }
 
     [Fact]
@@ -158,7 +194,7 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         plan["concepts"]![1]!["concept_id"] = "zzbk101-c9";
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Ssc, 1, plan, PlanSeed.RefinedChapter());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(BoardType.Ssc, 1, PlanSeed.Chapter, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(Aarya, BoardType.Ssc, 1, PlanSeed.Chapter, CancellationToken.None));
     }
 
     [Fact]
@@ -167,12 +203,12 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Cbse, 3);
         await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 3, PlanSeed.Plan(), null);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(BoardType.Cbse, 3, PlanSeed.Chapter, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(Aarya, BoardType.Cbse, 3, PlanSeed.Chapter, CancellationToken.None));
     }
 
     private async Task AssertNotReadyAsync(BoardType board, int classLevel) =>
         Assert.Equal(
             LanternErrorCode.ContentNotReady,
-            (await Assert.ThrowsAsync<LanternException>(() => Repository.ClassAsync(board, classLevel, CancellationToken.None))).Code
+            (await Assert.ThrowsAsync<LanternException>(() => Repository.ClassAsync(Aarya, board, classLevel, CancellationToken.None))).Code
         );
 }

@@ -19,6 +19,8 @@ namespace Lantern.Repository;
 
 public static class RepositoryModule
 {
+    private const int KeptContentEntries = 2_000;
+
     public static IServiceCollection AddLanternRepository(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -69,7 +71,10 @@ public static class RepositoryModule
         services.TryAddScoped<IRepositoryBase<Core.Models.Family>>(serviceProvider => serviceProvider.GetRequiredService<IFamilyRepository>());
         services.TryAddScoped<IActionLedger, ActionLedger>();
         services.TryAddScoped<IProgressRepository, ProgressRepository>();
-        services.AddMemoryCache();
+        services.TryAddKeyedSingleton<IMemoryCache>(
+            ContentRepository.CacheKey,
+            (_, _) => new MemoryCache(new MemoryCacheOptions { SizeLimit = KeptContentEntries })
+        );
         services.TryAddScoped<IContentRepository>(serviceProvider =>
         {
             var options = serviceProvider.GetRequiredService<IOptions<CosmosOptions>>().Value;
@@ -78,7 +83,7 @@ public static class RepositoryModule
                 serviceProvider.GetRequiredService<CosmosClient>().GetContainer(options.Database, options.ContentContainer),
                 serviceProvider.GetRequiredService<IJsonService>(),
                 serviceProvider.GetRequiredService<ContentLayout>(),
-                serviceProvider.GetRequiredService<IMemoryCache>()
+                serviceProvider.GetRequiredKeyedService<IMemoryCache>(ContentRepository.CacheKey)
             );
         });
         services.AddSingleton<IRegister, RepositoryProfile>();

@@ -51,7 +51,7 @@ internal sealed class SampleProgress(
         ClassManifest manifest;
         try
         {
-            manifest = await content.ClassAsync(family.Board, classLevel, cancellationToken);
+            manifest = await content.ClassAsync(familyId, family.Board, classLevel, cancellationToken);
         }
         catch (LanternException ex) when (ex.Code == LanternErrorCode.ContentNotReady)
         {
