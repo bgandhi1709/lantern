@@ -65,6 +65,14 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
         return plan;
     }
 
+    public void ForgetFamily(Guid familyId)
+    {
+        if (kept.TryGetValue(FamilyKey(familyId), out FamilyCache family))
+        {
+            family.Expiry.Cancel();
+        }
+    }
+
     private static string FamilyKey(Guid familyId) => $"content:{familyId:N}";
 
     private MemoryCacheEntryOptions EntryFor(FamilyCache family)

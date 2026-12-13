@@ -9,5 +9,5 @@ public interface IFamilyService : IServiceBase<Family>
 
     Task<Family> MeAsync(CancellationToken cancellationToken);
 
-    Task EraseAsync(string proof, CancellationToken cancellationToken);
+    Task<Guid> EraseAsync(string proof, CancellationToken cancellationToken);
 }

@@ -55,6 +55,22 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
     }
 
     [Fact]
+    public async Task ForgetFamily_DropsEverythingTheFamilyKept_AndLeavesOtherFamilies()
+    {
+        var repository = Repository;
+        await ContentSeed.PutClassAsync(cosmos.Content, BoardType.Ssc, 8, (EnglishSubject, English));
+        await repository.ClassAsync(Aarya, BoardType.Ssc, 8, CancellationToken.None);
+        await repository.ClassAsync(Rohan, BoardType.Ssc, 8, CancellationToken.None);
+        await ContentSeed.RemoveClassAsync(cosmos.Content, BoardType.Ssc, 8);
+
+        repository.ForgetFamily(Aarya);
+        repository.ForgetFamily(Guid.NewGuid());
+
+        await Assert.ThrowsAsync<LanternException>(() => repository.ClassAsync(Aarya, BoardType.Ssc, 8, CancellationToken.None));
+        Assert.Equal(8, (await repository.ClassAsync(Rohan, BoardType.Ssc, 8, CancellationToken.None)).Class);
+    }
+
+    [Fact]
     public async Task ClassAsync_UnusedForLongerThanTheKeepTime_IsReadAgain()
     {
         var clock = new StoppedClock();

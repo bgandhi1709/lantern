@@ -6,6 +6,9 @@ using Lantern.Api.Models;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Models;
+using Lantern.Repository;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lantern.Api.Tests.Controllers;
 
@@ -238,6 +241,22 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         var response = await client.GetAsync(Of(child.ChildId, $"concepts/{PlanSeed.Second}/poster"));
 
         Assert.DoesNotContain("plans/", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EraseTheFamily_DropsThePlansItKept_AtOnce()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(PlanOf(child, PlanSeed.Chapter))).StatusCode);
+        var kept = factory.Services.GetRequiredKeyedService<IMemoryCache>(ContentRepository.CacheKey);
+        var planKey = $"content:{child.FamilyId:N}:plan:{TestServices.Layout.ClassKey(BoardType.Cbse, PlanClass)}/{PlanSeed.Chapter}";
+        Assert.True(kept.TryGetValue(planKey, out _));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteFamilyAsync()).StatusCode);
+
+        Assert.False(kept.TryGetValue(planKey, out _));
+        Assert.False(kept.TryGetValue($"content:{child.FamilyId:N}", out _));
     }
 
     public void Dispose() => factory.Dispose();

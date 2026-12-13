@@ -99,7 +99,8 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
   depend on its peers or grow past one responsibility, for example one use case over several services, called by its
   controller.
 - Depends on services (and resolvers), never on repositories directly.
-- Lantern has none yet; see [`recipes.md`](recipes.md#interactor) for when to add the first.
+- Example: `EraseFamilyInteractor` erases the Family through `IFamilyService`, then has `ISubjectService` forget the content
+  kept for it (D143). See [`recipes.md`](recipes.md#interactor) for when to add another.
 - Not this: validation strategies are named `*Validator`, never `*Interactor`.
 
 **Validator** (`{Noun}Validator : IValidator<{Noun}>`, `Validation/`) **(tested)**
@@ -131,7 +132,7 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 
 **Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`, `IBoardMediaStore`).
 
-**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(familyId, board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(familyId, board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into the Plan's Concepts (`IReadOnlyList<PlanConcept>`), and throws `PlanNotFound` when the Chapter has no Plan (D141, D143).
+**Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(familyId, board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(familyId, board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into the Plan's Concepts (`IReadOnlyList<PlanConcept>`), and throws `PlanNotFound` when the Chapter has no Plan (D141, D143). `ForgetFamily(familyId)` drops everything kept for the Family, on Family erase.
 
 **Calculator** (`I{Noun}Calculator` / `{Noun}Calculator`, `Service/`)
 - Meaning: pure computation that more than one service shares, behind an interface. No storage, no
@@ -213,7 +214,7 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 - Meaning: reads the `content` container by id and partition, never by query, with the stream API, and deserializes through
   `IJsonService`. It refuses a document with no manifest, an unknown schema or counts that do not match. It keeps each Class manifest
   and Plan it found per Family in its own size-limited `MemoryCache` (D143): half the Class's Chapters per Family, most
-  recently opened first (`FamilyCache`), dropped after the keep time unused (`Cosmos:ContentKeptMinutes`), at most `Cosmos:ContentKeptEntries` entries in all; content not found is read again next time. Registered scoped in
+  recently opened first (`FamilyCache`), dropped after the keep time unused (`Cosmos:ContentKeptMinutes`) or when the Family is erased, at most `Cosmos:ContentKeptEntries` entries in all; content not found is read again next time. Registered scoped in
   `RepositoryModule` over the singleton `CosmosClient`, which signs in with the managed identity, or with the emulator key when `Cosmos:Key` is set.
 
 **Document** (`{Kind}Document`, `Documents/`, internal)

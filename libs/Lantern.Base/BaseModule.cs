@@ -1,3 +1,4 @@
+using Lantern.Base.Interactors;
 using Lantern.Base.Services;
 using Lantern.Base.Validation;
 using Lantern.Core;
@@ -22,6 +23,7 @@ public static class BaseModule
         services.TryAddScoped<IChildService, ChildService>();
         services.TryAddScoped<ISubjectService, SubjectService>();
         services.TryAddScoped<IOneTimeCodeService, OneTimeCodeService>();
+        services.TryAddScoped<IEraseFamilyInteractor, EraseFamilyInteractor>();
 
         return services;
     }

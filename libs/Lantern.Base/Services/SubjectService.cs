@@ -82,6 +82,8 @@ internal sealed class SubjectService(
         return await boardMedia.ReadAsync(new ConceptMediaRef(plan.Board, plan.BookId, plan.ChapterId, concept.ConceptId, media), cancellationToken);
     }
 
+    public void ForgetFamily(Guid familyId) => content.ForgetFamily(familyId);
+
     private async Task<Child> ActiveChildAsync(Guid childId, CancellationToken cancellationToken)
     {
         var child = await children.SingleAsync(childId, cancellationToken);
