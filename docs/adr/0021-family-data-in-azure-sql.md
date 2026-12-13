@@ -40,7 +40,8 @@ change: the repositories keep their names and contracts and now read and write S
   over 5 seconds, it must be raised before anything depends on it.
 - **Licences.** `Microsoft.Data.SqlClient.SNI.runtime` and `Microsoft.Identity.Client.NativeInterop` come with SqlClient
   under Microsoft's distributable licence, which was accepted. `System.Security.Cryptography.Pkcs` is pinned to 10.0.13,
-  because earlier 10.0.x versions carry a high advisory.
+  because earlier 10.0.x versions carry a high advisory. `Microsoft.Bcl.Cryptography`, which SqlClient pulls in through `Microsoft.IdentityModel.Tokens`, is pinned to
+  10.0.16 for the same reason (CVE-2026-128145, a denial of service, high).
 
 ## Considered and rejected
 
