@@ -74,6 +74,75 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
         await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.ClassAsync(BoardType.Ssc, 5, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task PlanAsync_JoinsThePlanWithItsRefinedChapter_InThePlansOrder()
+    {
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 6);
+
+        var concepts = await Repository.PlanAsync(BoardType.Cbse, 6, PlanSeed.Chapter, CancellationToken.None);
+
+        Assert.Equal([PlanSeed.First, PlanSeed.Second], concepts.Select(concept => concept.ConceptId));
+        var first = concepts[0];
+        Assert.Equal((1, "Equal shares", "Splitting a set so each person gets the same."), (first.Number, first.Name, first.Summary));
+        Assert.Equal(
+            ("Explain zzbk101-c1.", "Shown zzbk101-c1.", "Together zzbk101-c1.", "Careful zzbk101-c1.", "Note zzbk101-c1.", "Check zzbk101-c1."),
+            (first.Explain, first.HowTheBookShowsIt, first.DoItTogether, first.WatchOut, first.ParentNote, first.QuickCheck)
+        );
+        Assert.Equal(
+            [("How many each?", "Three each.", "Share nine buttons among three cups."), ("What is left?", "Nothing is left.", "Count what stays on the table.")],
+            first.Recall.Select(question => (question.Question, question.Answer, question.TryAtHome))
+        );
+        Assert.True(first.HasVideo);
+        Assert.False(concepts[1].HasVideo);
+        Assert.Equal(["Why is one left?"], concepts[1].Recall.Select(question => question.Question));
+    }
+
+    [Fact]
+    public async Task PlanAsync_AChapterWithNoPlan_IsNull()
+    {
+        await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 6);
+
+        Assert.Null(await Repository.PlanAsync(BoardType.Ssc, 6, PlanSeed.Chapter, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PlanAsync_ReadsOnlyTheClassesOwnPartition()
+    {
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 7);
+        await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Ssc, 7);
+
+        Assert.Null(await Repository.PlanAsync(BoardType.Ssc, 7, PlanSeed.Chapter, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PlanAsync_ARecallIdTheChapterLacks_Throws_NeverABlankQuestion()
+    {
+        var plan = PlanSeed.Plan();
+        plan["concepts"]![0]!["recall"] = new System.Text.Json.Nodes.JsonArray("zzbk101-c1-q9");
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 1, plan, PlanSeed.RefinedChapter());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(BoardType.Cbse, 1, PlanSeed.Chapter, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PlanAsync_AConceptTheChapterLacks_Throws()
+    {
+        var plan = PlanSeed.Plan();
+        plan["concepts"]![1]!["concept_id"] = "zzbk101-c9";
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Ssc, 1, plan, PlanSeed.RefinedChapter());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(BoardType.Ssc, 1, PlanSeed.Chapter, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task PlanAsync_APlanWithNoRefinedChapter_Throws()
+    {
+        await PlanSeed.RemoveAsync(cosmos.Content, BoardType.Cbse, 3);
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 3, PlanSeed.Plan(), null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.PlanAsync(BoardType.Cbse, 3, PlanSeed.Chapter, CancellationToken.None));
+    }
+
     private async Task AssertNotReadyAsync(BoardType board, int classLevel) =>
         Assert.Equal(
             LanternErrorCode.ContentNotReady,

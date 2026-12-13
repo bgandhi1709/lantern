@@ -83,6 +83,17 @@ public static class RepositoryModule
             serviceProvider.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(Storage(serviceProvider).WorkspaceContainer),
             serviceProvider.GetRequiredService<ContentLayout>()
         ));
+        services.TryAddSingleton<IBoardMediaStore>(serviceProvider =>
+        {
+            var blobs = serviceProvider.GetRequiredService<BlobServiceClient>();
+            var options = Storage(serviceProvider);
+
+            return new BoardMediaStore(
+                blobs.GetBlobContainerClient(options.NcertContainer),
+                blobs.GetBlobContainerClient(options.SscContainer),
+                serviceProvider.GetRequiredService<ContentLayout>()
+            );
+        });
 
         return services;
     }

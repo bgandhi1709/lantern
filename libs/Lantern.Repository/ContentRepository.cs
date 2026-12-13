@@ -31,4 +31,77 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
 
         return manifest.EnsureChaptersMatchCounts();
     }
+
+    public async Task<IReadOnlyList<PlanConcept>> PlanAsync(BoardType board, int classLevel, string chapterId, CancellationToken cancellationToken)
+    {
+        var classKey = layout.ClassKey(board, classLevel);
+        var plan = await ReadAsync<PlanDocument>(layout.PlanDocumentId(chapterId), classKey, cancellationToken);
+        if (plan is null)
+        {
+            return null;
+        }
+
+        var chapter =
+            await ReadAsync<ChapterDocument>(layout.ChapterDocumentId(chapterId), classKey, cancellationToken)
+            ?? throw new InvalidOperationException($"The Plan of {chapterId} has no refined Chapter.");
+        var refined = (chapter.Refined?.Concepts ?? []).ToDictionary(concept => concept.Id);
+        var questions = refined.Values
+            .SelectMany(concept => concept.Qa.Select((qa, index) => (Id: layout.QuestionId(concept.Id, index + 1), Qa: qa)))
+            .ToDictionary(entry => entry.Id, entry => entry.Qa);
+
+        return
+        [
+            .. (plan.Plan?.Concepts ?? []).Select((concept, index) => Join(concept, index + 1, refined, questions, chapterId)),
+        ];
+    }
+
+    private static PlanConcept Join(
+        PlanConceptFile concept,
+        int number,
+        Dictionary<string, RefinedConceptFile> refined,
+        Dictionary<string, QaFile> questions,
+        string chapterId
+    )
+    {
+        var source = refined.GetValueOrDefault(concept.ConceptId) ?? throw new InvalidOperationException($"The Plan of {chapterId} names a Concept its refined Chapter lacks.");
+
+        return new PlanConcept
+        {
+            ConceptId = concept.ConceptId,
+            Number = number,
+            Name = source.Name,
+            Summary = source.Summary,
+            Explain = concept.Explain,
+            HowTheBookShowsIt = concept.HowTheBookShowsIt,
+            DoItTogether = concept.DoItTogether,
+            WatchOut = concept.WatchOut,
+            ParentNote = concept.ParentNote,
+            QuickCheck = concept.QuickCheck,
+            Recall =
+            [
+                .. concept.Recall.Select(id =>
+                {
+                    var qa = questions.GetValueOrDefault(id) ?? throw new InvalidOperationException($"The Plan of {chapterId} names a Recall question its refined Chapter lacks.");
+
+                    return new RecallQuestion(qa.Q, qa.A, qa.Try);
+                }),
+            ],
+            HasVideo = !string.IsNullOrEmpty(concept.Video),
+        };
+    }
+
+    private async Task<T> ReadAsync<T>(string id, string classKey, CancellationToken cancellationToken)
+        where T : class
+    {
+        using var response = await content.ReadItemStreamAsync(id, new PartitionKey(classKey), cancellationToken: cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        using var reader = new StreamReader(response.Content);
+
+        return json.Deserialize<T>(await reader.ReadToEndAsync(cancellationToken));
+    }
 }

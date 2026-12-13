@@ -11,6 +11,7 @@ internal sealed class SubjectService(
     IServiceBase<Child> children,
     IServiceBase<Family> families,
     IContentRepository content,
+    IBoardMediaStore media,
     IProgressRepository progress,
     IPageCalculator pages,
     IMapper mapper
@@ -57,6 +58,41 @@ internal sealed class SubjectService(
         var history = await progress.AttemptsAsync(reference, cancellationToken);
 
         return new ChapterAttempts(new ChapterHeader(place, summary), pages.Slice(history, limit, cursor));
+    }
+
+    public async Task<ChapterPlan> PlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
+    {
+        var (child, _, place, concepts) = await PlannedChapterAsync(childId, chapterId, cancellationToken);
+
+        return new ChapterPlan(place, child.ClassLevel, concepts);
+    }
+
+    public async Task<MediaFile> ConceptMediaAsync(Guid childId, string chapterId, string conceptId, ConceptMedia kind, CancellationToken cancellationToken)
+    {
+        var (_, board, place, concepts) = await PlannedChapterAsync(childId, chapterId, cancellationToken);
+        var concept = concepts.FirstOrDefault(entry => entry.ConceptId == conceptId) ?? throw new LanternException(LanternErrorCode.ConceptNotFound);
+        if (!concept.HasVideo)
+        {
+            throw new LanternException(LanternErrorCode.MediaNotFound);
+        }
+
+        return await media.ReadAsync(board, place.Chapter.BookId, place.Chapter.ChapterId, concept.ConceptId, kind, cancellationToken)
+            ?? throw new LanternException(LanternErrorCode.MediaNotFound);
+    }
+
+    private async Task<(Child Child, BoardType Board, ChapterPlace Place, IReadOnlyList<PlanConcept> Concepts)> PlannedChapterAsync(
+        Guid childId,
+        string chapterId,
+        CancellationToken cancellationToken
+    )
+    {
+        var child = await ActiveChildAsync(childId, cancellationToken);
+        var board = (await families.SingleAsync(child.FamilyId, cancellationToken)).Board;
+        var place = (await content.ClassAsync(board, child.ClassLevel, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
+        var concepts =
+            await content.PlanAsync(board, child.ClassLevel, place.Chapter.ChapterId, cancellationToken) ?? throw new LanternException(LanternErrorCode.PlanNotFound);
+
+        return (child, board, place, concepts);
     }
 
     private async Task<Child> ActiveChildAsync(Guid childId, CancellationToken cancellationToken)

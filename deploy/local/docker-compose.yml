@@ -68,6 +68,8 @@ services:
       Actions__ParkingQueue: parking
       Actions__RetryLimit: 2
       Storage__WorkspaceContainer: family
+      Storage__NcertContainer: ncert
+      Storage__SscContainer: ssc
       Sql__ConnectionString: "Server=sql,1433;Database=lantern;User Id=sa;Password=Lantern-local-1;Encrypt=True;TrustServerCertificate=True"
       Broker__Url: "amqp://guest:guest@lavinmq:5672"
       Storage__ConnectionString: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;"

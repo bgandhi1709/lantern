@@ -41,4 +41,26 @@ public sealed class ContentLayoutTests
         Assert.Equal("manifest/class-7.json", layout.MasterClassManifest(7));
         Assert.Equal("refined/cesa1/", layout.RefinedFolder("cesa1"));
     }
+
+    [Fact]
+    public void PlanAndChapterDocuments_AreKeyedByTheChapter_AsTheLoaderWritesThem()
+    {
+        Assert.Equal("plan:jemh101", layout.PlanDocumentId("jemh101"));
+        Assert.Equal("chapter:jemh101", layout.ChapterDocumentId("jemh101"));
+    }
+
+    [Fact]
+    public void AQuestionId_IsTheConceptAndItsQaNumberFromOne()
+    {
+        Assert.Equal("jemh101-c2-q3", layout.QuestionId("jemh101-c2", 3));
+    }
+
+    [Theory]
+    [InlineData(ConceptMedia.Video, "plans/jemh1/jemh101/jemh101-c1/video.mp4", "video/mp4")]
+    [InlineData(ConceptMedia.Poster, "plans/jemh1/jemh101/jemh101-c1/poster.webp", "image/webp")]
+    public void ConceptMedia_SitsUnderItsBookChapterAndConcept(ConceptMedia media, string path, string contentType)
+    {
+        Assert.Equal(path, layout.ConceptMediaPath("jemh1", "jemh101", "jemh101-c1", media));
+        Assert.Equal(contentType, layout.MediaContentType(media));
+    }
 }

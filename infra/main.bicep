@@ -12,7 +12,7 @@ param sql {
 @description('Client id of the identity that deploys: the SQL server\'s only admin, Entra sign-in only. The release passes the GitHub variable AZURE_CLIENT_ID.')
 param sqlAdminClientId string
 
-@description('Blob containers. `workspaces` holds every Child\'s Workspace and is passed to both apps; `ncert` and `ssc` hold each Board\'s refined corpus.')
+@description('Blob containers. `workspaces` holds every Child\'s Workspace; `ncert` and `ssc` hold each Board\'s content and its Concept videos and posters, which the API streams. All three are passed to both apps.')
 param containers {
   workspaces: string
   ncert: string
@@ -111,6 +111,8 @@ var insightsSecret = { name: 'appinsights-connection-string', value: insights.pr
 // Names both apps read, each from the resource that owns it.
 var sharedEnv = [
   { name: 'Storage__WorkspaceContainer', value: containers.workspaces }
+  { name: 'Storage__NcertContainer', value: containers.ncert }
+  { name: 'Storage__SscContainer', value: containers.ssc }
   {
     name: 'Sql__ConnectionString'
     value: 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${sql.database};Authentication=Active Directory Managed Identity;User Id=${identity.properties.clientId};Encrypt=True'

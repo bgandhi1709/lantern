@@ -13,6 +13,12 @@ public sealed class StorageOptions : IValidatableObject
     [Required]
     public string WorkspaceContainer { get; set; } = string.Empty;
 
+    [Required]
+    public string NcertContainer { get; set; } = string.Empty;
+
+    [Required]
+    public string SscContainer { get; set; } = string.Empty;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (string.IsNullOrWhiteSpace(ConnectionString) == string.IsNullOrWhiteSpace(BlobEndpoint))
