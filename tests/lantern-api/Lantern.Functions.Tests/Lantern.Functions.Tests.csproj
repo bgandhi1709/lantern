@@ -24,6 +24,7 @@
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\SqlFixture.cs" Link="Shared\SqlFixture.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\LocalStack.cs" Link="Shared\LocalStack.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\SqlProbe.cs" Link="Shared\SqlProbe.cs" />
+    <Compile Include="..\Lantern.Api.Tests\Infrastructure\ProgressSeed.cs" Link="Shared\ProgressSeed.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\TestSettings.cs" Link="Shared\TestSettings.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\TestClock.cs" Link="Shared\TestClock.cs" />
     <Compile Include="..\Lantern.Api.Tests\Infrastructure\TestServices.cs" Link="Shared\TestServices.cs" />

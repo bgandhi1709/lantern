@@ -6,6 +6,8 @@ public sealed class FamilyFilterTests
 
     private const string LookupBeforeTheFamilyIsKnown = "profile.UidHash == uidHash";
 
+    private const string PlansEveryFamilyShares = "plans.EmptyQueryable";
+
     [Fact]
     public void EveryQueryOnFamilyData_GoesThroughTheFamilyFilter()
     {
@@ -17,6 +19,7 @@ public sealed class FamilyFilterTests
             .SelectMany(file => File.ReadLines(file.FullName).Select(line => (file.Name, Line: line.Trim())))
             .Where(entry => entry.Line.Contains("EmptyQueryable", StringComparison.Ordinal) || entry.Line.Contains(".Locked(", StringComparison.Ordinal))
             .Where(entry => !entry.Line.Contains("Implicit(", StringComparison.Ordinal) && !entry.Line.Contains(LookupBeforeTheFamilyIsKnown, StringComparison.Ordinal))
+            .Where(entry => !entry.Line.Contains(PlansEveryFamilyShares, StringComparison.Ordinal))
             .Select(entry => $"{entry.Name}: {entry.Line}")
             .ToList();
 

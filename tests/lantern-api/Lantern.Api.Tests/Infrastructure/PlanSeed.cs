@@ -51,6 +51,15 @@ internal static class PlanSeed
         }
     }
 
+    public static Task PutAsync(Container content, BoardType board, int classLevel, string chapter, int concepts)
+    {
+        var ids = Enumerable.Range(1, concepts).Select(number => $"c{number}").ToList();
+        var plan = ids.Select(id => (JsonNode)new JsonObject { ["concept_id"] = id, ["recall"] = new JsonArray() });
+        var refined = ids.Select(id => (JsonNode)new JsonObject { ["id"] = id, ["name"] = $"Concept {id[1..]}", ["qa"] = new JsonArray() });
+
+        return PutAsync(content, board, classLevel, chapter, new JsonObject { ["concepts"] = new JsonArray([.. plan]) }, new JsonObject { ["concepts"] = new JsonArray([.. refined]) });
+    }
+
     public static Task RemoveAsync(Container content, BoardType board, int classLevel) => RemoveAsync(content, board, classLevel, Chapter);
 
     public static async Task RemoveAsync(Container content, BoardType board, int classLevel, string chapter)

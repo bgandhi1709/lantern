@@ -47,13 +47,13 @@ public sealed class ProgressE2ETests
 
         Assert.Equal(expected, items.Select(item => (string)item!["state"]!));
         Assert.Equal(items.Count, page["progress"]!["states"]!.AsArray().Count);
-        Assert.Equal((2, 2, "planned", 2), ((int)history["chapter"]!["attemptCount"]!, (int)history["chapter"]!["checkCount"]!, (string)history["chapter"]!["state"]!, (int)history["chapter"]!["conceptsDone"]!));
-        Assert.True((int)history["chapter"]!["conceptCount"]! >= 3);
+        Assert.Equal((2, 1, "planned", 1), ((int)history["chapter"]!["attemptCount"]!, (int)history["chapter"]!["checkCount"]!, (string)history["chapter"]!["state"]!, (int)history["chapter"]!["conceptsDone"]!));
+        Assert.True((int)history["chapter"]!["conceptCount"]! >= 2);
         Assert.Equal([2, 1], attempts.Select(attempt => (int)attempt!["attemptNumber"]!));
         Assert.Equal(["planned", "checked"], attempts.Select(attempt => (string)attempt!["state"]!));
         Assert.Empty(attempts[0]!["checks"]!.AsArray());
         var checks = attempts[1]!["checks"]!.AsArray();
-        Assert.Equal([(2, 1), (1, 2)], checks.Select(check => ((int)check!["checkNumber"]!, check["wrong"]!.AsArray().Count)));
+        Assert.Equal([(1, 2)], checks.Select(check => ((int)check!["checkNumber"]!, check["wrong"]!.AsArray().Count)));
         Assert.All(checks, check => Assert.Equal((int)check!["of"]! - check["wrong"]!.AsArray().Count, (int)check["right"]!));
         Assert.All(checks.SelectMany(check => check!["wrong"]!.AsArray()), wrong => Assert.False(string.IsNullOrWhiteSpace((string)wrong!["title"]!)));
     }

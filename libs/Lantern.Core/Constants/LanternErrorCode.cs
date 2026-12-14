@@ -7,6 +7,7 @@ public enum LanternErrorCode
     AlreadyRegistered,
     CallerNotIdentified,
     ChildDeleting,
+    ChildIdTaken,
     ChildLimitReached,
     ChapterNotFound,
     ChapterNotPlanned,

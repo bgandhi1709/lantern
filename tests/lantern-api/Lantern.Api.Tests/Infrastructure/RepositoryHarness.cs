@@ -55,17 +55,19 @@ internal sealed class RepositoryHarness : IDisposable
     public ProgressRepository ProgressRepository()
     {
         var context = NewContext();
+        var children = new BaseDataFilter<ChildEntity>();
 
         return new(
-            new UnitOfWork<ChapterProgressEntity>(context),
-            new UnitOfWork<ChapterAttemptEntity>(context),
-            new UnitOfWork<ConceptDoneEntity>(context),
-            new UnitOfWork<ChapterCheckEntity>(context),
-            new BaseDataFilter<ChapterProgressEntity>(),
-            new BaseDataFilter<ChapterAttemptEntity>(),
-            new BaseDataFilter<ConceptDoneEntity>(),
-            new BaseDataFilter<ChapterCheckEntity>(),
-            TestServices.Json
+            new UnitOfWork<ChildEntity>(context),
+            new UnitOfWork<PlanEntity>(context),
+            new UnitOfWork<PlanProgressEntity>(context),
+            new UnitOfWork<AttemptProgressEntity>(context),
+            new UnitOfWork<ConceptProgressEntity>(context),
+            new UnitOfWork<CheckAnswerEntity>(context),
+            new ChildDataFilter<PlanProgressEntity>(children),
+            new ChildDataFilter<AttemptProgressEntity>(children),
+            new ChildDataFilter<ConceptProgressEntity>(children),
+            new ChildDataFilter<CheckAnswerEntity>(children)
         );
     }
 

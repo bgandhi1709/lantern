@@ -2,29 +2,17 @@ using Lantern.Core.Constants;
 
 namespace Lantern.Core.Models;
 
-public sealed class ChapterProgress
+public sealed class ChapterProgress(IReadOnlyList<AttemptProgress> attempts, int conceptCount)
 {
-    public string ChapterId { get; set; }
+    private readonly AttemptProgress latest = attempts[^1];
 
-    public int AttemptCount { get; set; }
+    public int AttemptCount { get; } = attempts.Count;
 
-    public int LatestAttempt { get; set; }
+    public int CheckCount { get; } = attempts.Count(attempt => attempt.CheckedAt is not null);
 
-    public int ConceptCount { get; set; }
+    public int ConceptCount { get; } = conceptCount;
 
-    public int ConceptsDone { get; set; }
+    public int ConceptsDone => latest.ConceptsTaught;
 
-    public int LatestAttemptChecks { get; set; }
-
-    public int CheckCount { get; set; }
-
-    public DateTimeOffset? LatestCheckAt { get; set; }
-
-    public int? LatestCheckRight { get; set; }
-
-    public int? LatestCheckOf { get; set; }
-
-    public DateTimeOffset LastActivityAt { get; set; }
-
-    public ChapterState State => ChapterStates.Of(LatestAttemptChecks, ConceptsDone, ConceptCount);
+    public ChapterState State => ChapterStates.Of(latest.CheckedAt is null ? 0 : 1, ConceptsDone, ConceptCount);
 }
