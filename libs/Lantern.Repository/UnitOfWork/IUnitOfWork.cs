@@ -8,8 +8,6 @@ internal interface IUnitOfWork<TEntity>
 {
     IQueryable<TEntity> EmptyQueryable { get; }
 
-    IQueryable<TEntity> Locked(FormattableString sql);
-
     Task AddAsync(TEntity entity, CancellationToken cancellationToken);
 
     Task AddAsync(IReadOnlyCollection<TEntity> entities, CancellationToken cancellationToken);

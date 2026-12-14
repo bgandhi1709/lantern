@@ -2,6 +2,7 @@ using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
+using Lantern.Core.Storage;
 using Lantern.Repository.Entities;
 using Lantern.Repository.UnitOfWork;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ internal sealed class SampleProgress(
     IUnitOfWork<CheckAnswerEntity> checkAnswers,
     IRepositoryBase<Family> families,
     IContentRepository content,
+    ContentLayout layout,
     TimeProvider clock
 )
 {
@@ -78,7 +80,7 @@ internal sealed class SampleProgress(
 
     private async Task StartAsync(Guid childId, string chapterId, IReadOnlyList<string> conceptIds, Sample sample, CancellationToken cancellationToken)
     {
-        var planId = $"plan:{chapterId}";
+        var planId = layout.PlanDocumentId(chapterId);
         var at = clock.GetUtcNow().AddDays(-sample.DaysAgo);
         await plans.TryAddAsync(new PlanEntity { PlanId = planId, ChapterId = chapterId }, cancellationToken);
         await planProgress.AddAsync(new PlanProgressEntity { ChildId = childId, PlanId = planId, StartedAt = at }, cancellationToken);

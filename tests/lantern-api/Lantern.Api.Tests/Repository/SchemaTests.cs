@@ -41,7 +41,7 @@ public sealed class SchemaTests(SqlFixture sql) : IDisposable
     }
 
     [Fact]
-    public async Task TheRenameScript_KeepsEveryFamilyParentAndChildRow()
+    public async Task TheRenameScript_KeepsEveryRow()
     {
         var connectionString = sql.EmptyDatabase();
         DeployFirstScriptOnly(connectionString);
@@ -55,8 +55,13 @@ public sealed class SchemaTests(SqlFixture sql) : IDisposable
             $"INSERT INTO child VALUES ({familyId}, {childId}, 'locked:child', 'locked:school', 'locked:year', 6, 0, 'Active', SYSDATETIMEOFFSET())"
         );
 
+        await probe.ExecuteAsync($"INSERT INTO action_ledger VALUES ('RemoveFamily', 'id-1', 'payload', NULL, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), NULL)");
+        await probe.ExecuteAsync($"INSERT INTO action_done VALUES ('RemoveFamily', 'id-1', 'remove-family')");
+
         SchemaMigrator.Apply(connectionString);
 
+        Assert.Equal("payload", Assert.Single(await probe.RowsAsync<ActionEntity>(_ => true)).Payload);
+        Assert.Equal("remove-family", Assert.Single(await probe.RowsAsync<ActionDoneEntity>(_ => true)).Subscriber);
         Assert.Equal("Gujarat", Assert.Single(await probe.RowsAsync<FamilyEntity>(_ => true)).Region);
         Assert.Equal("locked:email", Assert.Single(await probe.RowsAsync<ParentEntity>(_ => true)).Email);
         var child = Assert.Single(await probe.RowsAsync<ChildEntity>(_ => true));

@@ -17,7 +17,7 @@ public sealed class FamilyFilterTests
             .Where(file => !file.FullName.Contains($"{Path.DirectorySeparatorChar}UnitOfWork{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(file => !OutsideAnyFamily.Contains(file.Name))
             .SelectMany(file => File.ReadLines(file.FullName).Select(line => (file.Name, Line: line.Trim())))
-            .Where(entry => entry.Line.Contains("EmptyQueryable", StringComparison.Ordinal) || entry.Line.Contains(".Locked(", StringComparison.Ordinal))
+            .Where(entry => entry.Line.Contains("EmptyQueryable", StringComparison.Ordinal))
             .Where(entry => !entry.Line.Contains("Implicit(", StringComparison.Ordinal) && !entry.Line.Contains(LookupBeforeTheFamilyIsKnown, StringComparison.Ordinal))
             .Where(entry => !entry.Line.Contains(PlansEveryFamilyShares, StringComparison.Ordinal))
             .Select(entry => $"{entry.Name}: {entry.Line}")

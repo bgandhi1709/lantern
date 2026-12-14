@@ -14,8 +14,6 @@ internal sealed class UnitOfWork<TEntity>(LanternContext context) : IUnitOfWork<
 
     public IQueryable<TEntity> EmptyQueryable => context.Set<TEntity>().AsNoTracking();
 
-    public IQueryable<TEntity> Locked(FormattableString sql) => context.Set<TEntity>().FromSql(sql).AsNoTracking();
-
     public async Task AddAsync(TEntity entity, CancellationToken cancellationToken) => await AddAsync([entity], cancellationToken);
 
     public async Task AddAsync(IReadOnlyCollection<TEntity> entities, CancellationToken cancellationToken)

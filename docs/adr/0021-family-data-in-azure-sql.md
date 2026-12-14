@@ -40,7 +40,7 @@ change: the repositories keep their names and contracts and now read and write S
   refused as `child-id-taken`, as `family-id-taken` is. That tells the caller the id exists; ids are random GUIDs, so
   this is an accepted cost.
 - **Concurrency** comes from transactions, `UPDLOCK` row locks and unique keys. Registration is one transaction, and the
-  limit of six Children locks the Family row. Marking a Concept done and recording a Check lock the latest Attempt.
+  limit of six Children locks the Family row. Progress writes lock the `PlanProgress` row (#230 to #233).
   Duplicate-key errors (2627, 2601) read as "already there", which keeps the ledger and registration idempotent.
 - **Repeats change nothing, across Attempts too.** A Plan id starts at most one Attempt of a Chapter, and a Check id is
   recorded once per Chapter; unique keys on both hold under a race. The same Child id sent twice, at once or later,

@@ -135,6 +135,6 @@ flowchart TD
 | One-time code | Only in the email | Until the challenge expires (5 minutes) |
 | Challenge | Phone memory | The screen's lifetime |
 | Proof | Phone memory | 5 minutes, replayable for the same Child (accepted, deleting twice is safe) |
-| Ledger row | Azure SQL `action_ledger` | Until the Function completes it |
+| Ledger row | Azure SQL `ActionLedger` | Until the Function completes it |
 | Child row | Azure SQL `child`, Status `Deleting` then removed | Until the Function removes it |
 | Workspace blobs, progress rows | Blob, and Azure SQL by cascade | Until the Function removes them |

@@ -59,7 +59,8 @@ model's `IServiceBase<T>` or `I{Noun}Service`, or it is time for an interactor.
    The table has a foreign key to its parent with `ON DELETE CASCADE`, so a Family delete reaches it, and `FamilyId`
    only when nothing above it carries one (strict BCNF). Names are PascalCase; a string column is `varchar` unless it holds
    what the phone locked, and a `varchar` column is listed in `LanternContext.VarcharColumns`.
-3. **Entity.** `Lantern.Repository/Entities/{Noun}Entity.cs`, `internal sealed`, implementing `IFamilyEntity`; map its
+3. **Entity.** `Lantern.Repository/Entities/{Noun}Entity.cs`, `internal sealed`, implementing `IFamilyEntity` (a row with no `FamilyId` implements `IChildEntity`
+   and is read through `ChildDataFilter`); map its
    table and key in `LanternContext`.
 4. **Repository.** `I{Noun}Repository : IRepositoryBase<{Noun}>` in `Core/Repository`, and
    `{Noun}Repository : BaseRepository<{Noun}, {Noun}Entity>, I{Noun}Repository` supplying `NotFoundCode` and
