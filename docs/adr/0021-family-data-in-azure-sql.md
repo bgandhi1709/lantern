@@ -21,8 +21,26 @@ change: the repositories keep their names and contracts and now read and write S
   deletes everything beneath it in one statement, and deleting a Child row takes its progress with it.
 - **Progress** is stored as Attempts, Concepts done and Checks. A Chapter's summary is the `chapter_progress` view, not a
   stored row, so it can never drift. A Check's per-question marks stay as JSON in `chapter_check.results`.
+  **Amended (Milestone 12, progress tracking):** the schema holds tables only, never views. `chapter_progress` is dropped,
+  and every statistic is an EF Core projection over the progress tables, run as one SQL query and derived on every read,
+  so it still can never drift. A view is SQL the review cannot test beside the repository, and it must be dropped and
+  recreated with every table change.
+  **Amended (Milestone 12, progress tracking):** the progress tables are in strict BCNF. `FamilyId` lives on `Child` only,
+  because `ChildId → FamilyId`; a progress row reaches its Family through `ChildId`, and the Family filter joins `Child`.
+  No column is derived from others (no counts, no scores, no per-question JSON): a Check is one `CheckAnswer` row per
+  question, keyed by `ConceptId` and `QuestionNumber`, from which the content's question id is rebuilt. SQL copies no
+  content: the only reference table is `Plan` (`PlanId`, the Cosmos DB document id, and its `ChapterId`), because a
+  Chapter has many Plans and a Plan is shared by every Child on it. Names, wording and Concept counts are read from
+  Cosmos DB by the keys SQL returns.
+  **Amended (Milestone 12, progress tracking):** every table, column and constraint is PascalCase (`PlanProgress`,
+  `StartedAt`, `PK_PlanProgress`, `FK_ConceptProgress_AttemptProgress`). The snake_case names came across from Table
+  Storage, a different kind of store; SQL takes EF Core's own convention, so no column needs a mapped name. One script
+  renames the existing tables in place and keeps their rows.
+  **Amended (#229):** `Child` is keyed on `ChildId` alone. An added Child whose id another Family's Child already has is
+  refused as `child-id-taken`, as `family-id-taken` is. That tells the caller the id exists; ids are random GUIDs, so
+  this is an accepted cost.
 - **Concurrency** comes from transactions, `UPDLOCK` row locks and unique keys. Registration is one transaction, and the
-  limit of six Children locks the Family row. Marking a Concept done and recording a Check lock the latest Attempt.
+  limit of six Children locks the Family row. Progress writes lock the `PlanProgress` row (#230 to #233).
   Duplicate-key errors (2627, 2601) read as "already there", which keeps the ledger and registration idempotent.
 - **Repeats change nothing, across Attempts too.** A Plan id starts at most one Attempt of a Chapter, and a Check id is
   recorded once per Chapter; unique keys on both hold under a race. The same Child id sent twice, at once or later,

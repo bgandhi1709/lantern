@@ -56,9 +56,11 @@ model's `IServiceBase<T>` or `I{Noun}Service`, or it is time for an interactor.
 
 1. **Service model.** `Lantern.Core/Models/{Noun}.cs`, implementing `IFamilyModel`, plaintext, no storage fields.
 2. **Table.** A new numbered script in `Lantern.Migrator/Scripts` (`000N_{what}.sql`), never an edit to a released one.
-   The table carries `family_id` in its primary key and a foreign key to its parent with `ON DELETE CASCADE`, so a Family
-   delete reaches it. Personal text is an `_enc` column holding what the phone locked.
-3. **Entity.** `Lantern.Repository/Entities/{Noun}Entity.cs`, `internal sealed`, implementing `IFamilyEntity`; map its
+   The table has a foreign key to its parent with `ON DELETE CASCADE`, so a Family delete reaches it, and `FamilyId`
+   only when nothing above it carries one (strict BCNF). Names are PascalCase; a string column is `varchar` unless it holds
+   what the phone locked, and a `varchar` column is listed in `LanternContext.VarcharColumns`.
+3. **Entity.** `Lantern.Repository/Entities/{Noun}Entity.cs`, `internal sealed`, implementing `IFamilyEntity` (a row with no `FamilyId` implements `IChildEntity`
+   and is read through `ChildDataFilter`); map its
    table and key in `LanternContext`.
 4. **Repository.** `I{Noun}Repository : IRepositoryBase<{Noun}>` in `Core/Repository`, and
    `{Noun}Repository : BaseRepository<{Noun}, {Noun}Entity>, I{Noun}Repository` supplying `NotFoundCode` and

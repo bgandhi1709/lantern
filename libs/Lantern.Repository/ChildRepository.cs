@@ -61,7 +61,10 @@ internal sealed class ChildRepository(
                 instance.Position = stored.Select(child => child.Position).DefaultIfEmpty(-1).Max() + 1;
                 instance.Status = ChildStatus.Active;
 
-                await UnitOfWork.AddAsync(Mapper.Map<ChildEntity>(instance), cancellationToken);
+                if (!await UnitOfWork.TryAddAsync(Mapper.Map<ChildEntity>(instance), cancellationToken))
+                {
+                    throw new LanternException(LanternErrorCode.ChildIdTaken);
+                }
             },
             cancellationToken
         );

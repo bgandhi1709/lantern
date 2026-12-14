@@ -52,7 +52,6 @@ internal sealed class StorageProbe(AzuriteFixture azurite, SqlFixture sql)
         [
             .. await rows.RowsAsync<FamilyEntity>(row => row.FamilyId == familyId),
             .. await rows.RowsAsync<ChildEntity>(row => row.FamilyId == familyId),
-            .. await rows.RowsAsync<ChapterAttemptEntity>(row => row.FamilyId == familyId),
         ];
 
     public async Task<List<ParentEntity>> ProfilesAsync(Guid familyId) => await rows.RowsAsync<ParentEntity>(row => row.FamilyId == familyId);
@@ -61,7 +60,7 @@ internal sealed class StorageProbe(AzuriteFixture azurite, SqlFixture sql)
         (await rows.RowsAsync<ChildEntity>(row => row.FamilyId == familyId && row.ChildId == childId)).SingleOrDefault();
 
     public Task DeleteChildRowAsync(Guid familyId, Guid childId) =>
-        rows.ExecuteAsync($"DELETE FROM child WHERE family_id = {familyId} AND child_id = {childId}");
+        rows.ExecuteAsync($"DELETE FROM Child WHERE FamilyId = {familyId} AND ChildId = {childId}");
 
     private async Task<List<ActionEntity>> LedgerAsync(ActionType type, string id)
     {

@@ -6,8 +6,6 @@ using Lantern.Api.Models;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Models;
-using Lantern.Core.Repository;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Lantern.Api.Tests.Controllers;
 
@@ -239,12 +237,12 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client, BoardType.Cbse, 7);
         await StartAsync(child, "gegp101", concepts: 3);
-        await DoneAsync(child, "gegp101", "c1", "c2", "c3");
+        await TaughtAsync(child, "gegp101", "c1", "c2", "c3");
         await CheckAsync(child, "gegp101");
         await StartAsync(child, "gegp102", concepts: 3);
-        await DoneAsync(child, "gegp102", "c1", "c2", "c3");
+        await TaughtAsync(child, "gegp102", "c1", "c2", "c3");
         await StartAsync(child, "gegp201", concepts: 4);
-        await DoneAsync(child, "gegp201", "c1");
+        await TaughtAsync(child, "gegp201", "c1");
 
         var page = (await client.GetFromJsonAsync<JsonNode>(ChaptersOf(child, "mathematics")))!;
 
@@ -278,8 +276,8 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client, BoardType.Cbse, 7);
         (Guid FamilyId, Guid ChildId) sibling = (child.FamilyId, Guid.NewGuid());
-        (Guid FamilyId, Guid ChildId) namesake = (Guid.NewGuid(), child.ChildId);
-        foreach (var other in new[] { sibling, namesake })
+        (Guid FamilyId, Guid ChildId) stranger = (Guid.NewGuid(), Guid.NewGuid());
+        foreach (var other in new[] { sibling, stranger })
         {
             await new SqlProbe(sql.ConnectionString).AddChildAsync(other.FamilyId, other.ChildId, 7);
             await StartAsync(other, "gepr101", concepts: 2);
@@ -344,36 +342,19 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
 
     public void Dispose() => factory.Dispose();
 
+    private ProgressSeed Seed => new(new SqlProbe(sql.ConnectionString));
+
     private async Task StartAsync((Guid FamilyId, Guid ChildId) child, string chapterId, int concepts)
     {
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IProgressRepository>()
-            .StartAttemptAsync(new ChapterRef(child.FamilyId, child.ChildId, 7, chapterId), Guid.NewGuid(), concepts, "v1", DateTimeOffset.UtcNow, CancellationToken.None);
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, 7, chapterId, concepts);
+        await Seed.StartAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow);
     }
 
-    private async Task DoneAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds)
-    {
-        using var scope = factory.Services.CreateScope();
-        var progress = scope.ServiceProvider.GetRequiredService<IProgressRepository>();
-        foreach (var conceptId in conceptIds)
-        {
-            await progress.MarkConceptDoneAsync(new ChapterRef(child.FamilyId, child.ChildId, 7, chapterId), conceptId, DateTimeOffset.UtcNow, CancellationToken.None);
-        }
-    }
+    private Task TaughtAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds) =>
+        Seed.TaughtAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow, conceptIds);
 
-    private async Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId)
-    {
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IProgressRepository>()
-            .RecordCheckAsync(
-                new ChapterRef(child.FamilyId, child.ChildId, 7, chapterId),
-                Guid.NewGuid(),
-                DateTimeOffset.UtcNow,
-                [new CheckedConcept { ConceptId = "c1", Title = "Concept 1", Right = true }, new CheckedConcept { ConceptId = "c2", Title = "Concept 2", Right = false }],
-                "v1",
-                CancellationToken.None
-            );
-    }
+    private Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId) =>
+        Seed.CheckAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow, ("c1", true), ("c2", false));
 
     private static Uri ChaptersOf((Guid FamilyId, Guid ChildId) child, string subjectId, string query = "") =>
         new($"/v1/children/{child.ChildId}/subjects/{subjectId}/chapters{query}", UriKind.Relative);

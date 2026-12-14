@@ -227,11 +227,12 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
   `ChapterPlan.RecallQuestion`, `ChapterPlanModel.PlanConceptModel`).
 
 **Entity** (`{Noun}Entity`, `Entities/`) **(tested: internal)**
-- Meaning: the stored row shape of one SQL table or view. A Family's row implements `IFamilyEntity`; personal text is
-  the string the phone locked, in an `_enc` column. Internal, never returned.
+- Meaning: the stored row shape of one SQL table. A row with a Family id implements `IFamilyEntity`, a progress row that
+  reaches its Family through its Child implements `IChildEntity`; personal text is the string the phone locked. Internal,
+  never returned.
 
 **Context** (`LanternContext`, the root folder, internal) **(tested: held only by `UnitOfWork<TEntity>`)**
-- Meaning: the EF Core `DbContext`: tables, keys and the snake_case column names. Scoped. No query is written here.
+- Meaning: the EF Core `DbContext`: tables, keys and which strings are `varchar`; names follow EF Core's PascalCase. Scoped. No query is written here.
 
 **UnitOfWork** (`UnitOfWork<TEntity>`, `UnitOfWork/`)
 - Meaning: the only class that holds the Context and sends SQL. One open generic, registered scoped in `RepositoryModule`.
@@ -240,17 +241,18 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
   writing a column to itself, so concurrent writers wait (refused outside a transaction).
 
 **Filter** (`BaseDataFilter<TEntity>`, `Filter/`) **(tested: every Family query goes through it)**
-- Meaning: the implicit Family filter. `Implicit(rows, familyId)` adds `family_id = @familyId` and refuses an empty id.
+- Meaning: the implicit Family filter. `Implicit(rows, familyId)` filters on `FamilyId` and refuses an empty id.
   One open generic, singleton. The Family id is passed in, never read from the request, because Functions have no caller.
+  `ChildDataFilter<TEntity>` is the same rule for progress rows: it keeps the rows of the Family's Children.
 
 **Store** (`{Noun}Store`) **(tested: the only Blob client holder)**
 - Meaning: the Blob counterpart of a repository. `WorkspaceStore` sweeps a Child's or a Family's Workspace prefix.
   `BoardMediaStore` streams a Concept's `video.mp4` or `poster.webp` from the Board's container (`ncert`, `ssc`), named by
   a `ConceptMediaRef`, and throws `MediaNotFound` on 404. The architecture test lets any class whose name ends in `Store` hold a Blob client (D141).
 
-**Ledger** (`ActionLedger`): the `action_ledger` and `action_done` tables. A subscriber that finished adds its own `action_done` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
+**Ledger** (`ActionLedger`): the `ActionLedger` and `ActionDone` tables. A subscriber that finished adds its own `ActionDone` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
 
-**Progress repository** (`ProgressRepository`, no base class): Attempts, Concepts done and Checks, and the `chapter_progress` view the Chapters list reads (ADR-0021). Purpose-built, like `ActionLedger`. Marking a Concept done and recording a Check lock the latest Attempt in a transaction.
+**Progress repository** (`ProgressRepository`, no base class): a Child's Attempts at a set of Chapters, read as one EF Core projection over the progress tables (ADR-0021). Purpose-built, like `ActionLedger`. Progress rows carry no Family id, so they go through `ChildDataFilter<TEntity>`, which joins `Child`; `Plan` rows are shared by every Family.
 
 **Profile** (`RepositoryProfile`): the one Mapster `IRegister` for service model ⇄ entity. Only what is not by name goes
 here (the Board, stored as text).

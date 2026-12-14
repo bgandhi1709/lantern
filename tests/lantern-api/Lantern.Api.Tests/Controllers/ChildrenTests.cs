@@ -205,6 +205,19 @@ public sealed class ChildrenTests(AzuriteFixture azurite, SqlFixture sql) : IDis
     }
 
     [Fact]
+    public async Task Add_AnIdAnotherFamilysChildHas_Is409ChildIdTaken()
+    {
+        using var owner = await RegisteredAsync();
+        using var other = await RegisteredAsync();
+        var taken = (await MeAsync(owner)).Children[0].ChildId;
+
+        var response = await other.PostAsJsonAsync(ApiClientExtensions.Children, NewChild(taken, "Copy"));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("child-id-taken", await response.ProblemCodeAsync());
+    }
+
+    [Fact]
     public async Task Add_AfterADelete_FreesTheSlotAtOnce()
     {
         using var client = await RegisteredAsync();
@@ -495,7 +508,7 @@ public sealed class ChildrenTests(AzuriteFixture azurite, SqlFixture sql) : IDis
     {
         var prefix = $"{familyId:N}_";
         var aged = DateTimeOffset.UtcNow.AddMinutes(-10);
-        await Sql.ExecuteAsync($"UPDATE action_ledger SET last_sent_at = {aged} WHERE action_type = 'RemoveWorkspace' AND action_id LIKE {prefix + "%"}");
+        await Sql.ExecuteAsync($"UPDATE ActionLedger SET LastSentAt = {aged} WHERE ActionType = 'RemoveWorkspace' AND ActionId LIKE {prefix + "%"}");
     }
 
     private static ChildAddModel NewChild(Guid id, string name, int classLevel = 1, string school = "locked-school") =>

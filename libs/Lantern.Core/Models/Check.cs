@@ -2,7 +2,7 @@ namespace Lantern.Core.Models;
 
 public sealed class Check
 {
-    public Guid CheckId { get; set; }
+    public string CheckId { get; set; }
 
     public int CheckNumber { get; set; }
 

@@ -40,6 +40,7 @@ public static class RepositoryModule
         );
         services.TryAddScoped(typeof(IUnitOfWork<>), typeof(UnitOfWork<>));
         services.TryAddSingleton(typeof(IBaseDataFilter<>), typeof(BaseDataFilter<>));
+        services.TryAddSingleton(typeof(IChildDataFilter<>), typeof(ChildDataFilter<>));
 
         services
             .AddOptions<CosmosOptions>()

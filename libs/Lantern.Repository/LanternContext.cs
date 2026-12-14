@@ -1,4 +1,3 @@
-using System.Text;
 using Lantern.Repository.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -9,65 +8,42 @@ internal sealed class LanternContext(DbContextOptions<LanternContext> options) :
 {
     private static readonly ValueConverter<DateTimeOffset, DateTimeOffset> Utc = new(time => time.ToUniversalTime(), time => time);
 
+    private static readonly HashSet<string> VarcharColumns =
+    [
+        "ActionId",
+        "ActionType",
+        "Board",
+        "ChapterId",
+        "ClosedAs",
+        "ConceptId",
+        "ConsentVersion",
+        "PlanId",
+        "Status",
+        "Subscriber",
+        "TraceParent",
+        "UidHash",
+    ];
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<FamilyEntity>(family =>
-        {
-            family.ToTable("family").HasKey(row => row.FamilyId);
-        });
-
-        modelBuilder.Entity<ParentEntity>(parent =>
-        {
-            parent.ToTable("parent").HasKey(row => row.ParentId);
-            parent.Property(row => row.Name).HasColumnName("name_enc");
-            parent.Property(row => row.Email).HasColumnName("email_enc");
-        });
-
-        modelBuilder.Entity<ChildEntity>(child =>
-        {
-            child.ToTable("child").HasKey(row => new { row.FamilyId, row.ChildId });
-            child.Property(row => row.Name).HasColumnName("name_enc");
-            child.Property(row => row.School).HasColumnName("school_enc");
-            child.Property(row => row.BirthYear).HasColumnName("birth_year_enc");
-        });
-
-        modelBuilder.Entity<ChapterAttemptEntity>(attempt =>
-        {
-            attempt.ToTable("chapter_attempt").HasKey(row => new { row.FamilyId, row.ChildId, row.ClassLevel, row.ChapterId, row.AttemptNumber });
-        });
-
-        modelBuilder.Entity<ConceptDoneEntity>(done =>
-        {
-            done.ToTable("attempt_concept_done")
-                .HasKey(row => new { row.FamilyId, row.ChildId, row.ClassLevel, row.ChapterId, row.AttemptNumber, row.ConceptId });
-        });
-
-        modelBuilder.Entity<ChapterCheckEntity>(check =>
-        {
-            check.ToTable("chapter_check")
-                .HasKey(row => new { row.FamilyId, row.ChildId, row.ClassLevel, row.ChapterId, row.AttemptNumber, row.CheckId });
-        });
-
-        modelBuilder.Entity<ChapterProgressEntity>(progress =>
-        {
-            progress.ToView("chapter_progress").HasNoKey();
-        });
-
-        modelBuilder.Entity<ActionEntity>(action =>
-        {
-            action.ToTable("action_ledger").HasKey(row => new { row.ActionType, row.ActionId });
-        });
-
-        modelBuilder.Entity<ActionDoneEntity>(done =>
-        {
-            done.ToTable("action_done").HasKey(row => new { row.ActionType, row.ActionId, row.Subscriber });
-        });
+        modelBuilder.Entity<FamilyEntity>().ToTable("Family").HasKey(row => row.FamilyId);
+        modelBuilder.Entity<ParentEntity>().ToTable("Parent").HasKey(row => row.ParentId);
+        modelBuilder.Entity<ChildEntity>().ToTable("Child").HasKey(row => row.ChildId);
+        modelBuilder.Entity<PlanEntity>().ToTable("Plan").HasKey(row => row.PlanId);
+        modelBuilder.Entity<PlanProgressEntity>().ToTable("PlanProgress").HasKey(row => new { row.ChildId, row.PlanId });
+        modelBuilder.Entity<AttemptProgressEntity>().ToTable("AttemptProgress").HasKey(row => new { row.ChildId, row.PlanId, row.AttemptNumber });
+        modelBuilder.Entity<ConceptProgressEntity>().ToTable("ConceptProgress").HasKey(row => new { row.ChildId, row.PlanId, row.AttemptNumber, row.ConceptId });
+        modelBuilder.Entity<CheckAnswerEntity>()
+            .ToTable("CheckAnswer")
+            .HasKey(row => new { row.ChildId, row.PlanId, row.AttemptNumber, row.ConceptId, row.QuestionNumber });
+        modelBuilder.Entity<ActionEntity>().ToTable("ActionLedger").HasKey(row => new { row.ActionType, row.ActionId });
+        modelBuilder.Entity<ActionDoneEntity>().ToTable("ActionDone").HasKey(row => new { row.ActionType, row.ActionId, row.Subscriber });
 
         foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(entity => entity.GetProperties()))
         {
-            if (property.GetColumnName() == property.Name)
+            if (VarcharColumns.Contains(property.Name))
             {
-                property.SetColumnName(SnakeCase(property.Name));
+                property.SetIsUnicode(false);
             }
 
             if (Nullable.GetUnderlyingType(property.ClrType) == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset))
@@ -75,21 +51,5 @@ internal sealed class LanternContext(DbContextOptions<LanternContext> options) :
                 property.SetValueConverter(Utc);
             }
         }
-    }
-
-    private static string SnakeCase(string name)
-    {
-        var column = new StringBuilder(name.Length + 8);
-        foreach (var letter in name)
-        {
-            if (char.IsUpper(letter) && column.Length > 0)
-            {
-                column.Append('_');
-            }
-
-            column.Append(char.ToLowerInvariant(letter));
-        }
-
-        return column.ToString();
     }
 }

@@ -1,13 +1,19 @@
+using System.Data.Common;
 using System.Linq.Expressions;
 using Lantern.Repository;
 using Lantern.Repository.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Lantern.Api.Tests.Infrastructure;
 
 internal sealed class SqlProbe(string connectionString)
 {
-    public LanternContext Context() => new(new DbContextOptionsBuilder<LanternContext>().UseSqlServer(connectionString).Options);
+    private readonly CommandCounter counter = new();
+
+    public int Commands => counter.Count;
+
+    public LanternContext Context() => new(new DbContextOptionsBuilder<LanternContext>().UseSqlServer(connectionString).AddInterceptors(counter).Options);
 
     public async Task<List<TEntity>> RowsAsync<TEntity>(Expression<Func<TEntity, bool>> where)
         where TEntity : class
@@ -51,10 +57,35 @@ internal sealed class SqlProbe(string connectionString)
         await context.SaveChangesAsync();
     }
 
+    public async Task<int> ProgressRowsAsync(Guid childId) =>
+        (await RowsAsync<PlanProgressEntity>(row => row.ChildId == childId)).Count
+        + (await RowsAsync<AttemptProgressEntity>(row => row.ChildId == childId)).Count
+        + (await RowsAsync<ConceptProgressEntity>(row => row.ChildId == childId)).Count
+        + (await RowsAsync<CheckAnswerEntity>(row => row.ChildId == childId)).Count;
+
     public async Task<int> ExecuteAsync(FormattableString sql)
     {
         await using var context = Context();
 
         return await context.Database.ExecuteSqlAsync(sql);
+    }
+
+    private sealed class CommandCounter : DbCommandInterceptor
+    {
+        private int count;
+
+        public int Count => count;
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Interlocked.Increment(ref count);
+
+            return ValueTask.FromResult(result);
+        }
     }
 }

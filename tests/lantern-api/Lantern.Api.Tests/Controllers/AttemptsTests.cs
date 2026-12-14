@@ -6,8 +6,6 @@ using Lantern.Api.Models;
 using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Models;
-using Lantern.Core.Repository;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Lantern.Api.Tests.Controllers;
 
@@ -36,11 +34,10 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
         await StartAsync(child, "gegp102", 3, Day);
-        await DoneAsync(child, "gegp102", "c1", "c2", "c3");
-        await CheckAsync(child, "gegp102", Day.AddDays(3), (true, "c1", "Equal parts"), (false, "c2", "Comparing fractions"));
-        await CheckAsync(child, "gegp102", Day.AddDays(7), (true, "c1", "Equal parts"), (true, "c2", "Comparing fractions"));
-        await StartAsync(child, "gegp102", 4, Day.AddDays(14));
-        await DoneAsync(child, "gegp102", "c1");
+        await TaughtAsync(child, "gegp102", "c1", "c2", "c3");
+        await CheckAsync(child, "gegp102", Day.AddDays(3), ("c1", true), ("c2", false));
+        await StartAsync(child, "gegp102", 3, Day.AddDays(14));
+        await TaughtAsync(child, "gegp102", "c1");
 
         var response = await client.GetAsync(AttemptsOf(child, "gegp102"));
 
@@ -49,21 +46,18 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
             """
             {
               "chapter": { "chapterId": "gegp102", "number": 2, "title": "Fractions", "subjectId": "mathematics", "subjectName": "Mathematics",
-                           "state": "planned", "attemptCount": 2, "checkCount": 2, "conceptsDone": 1, "conceptCount": 4 },
+                           "state": "planned", "attemptCount": 2, "checkCount": 1, "conceptsDone": 1, "conceptCount": 3 },
               "items": [
-                { "attemptNumber": 2, "plannedAt": "2026-10-15T16:05:40+00:00", "state": "planned", "conceptsDone": 1, "conceptCount": 4, "checks": [] },
+                { "attemptNumber": 2, "plannedAt": "2026-10-15T16:05:40+00:00", "state": "planned", "conceptsDone": 1, "conceptCount": 3, "checks": [] },
                 { "attemptNumber": 1, "plannedAt": "2026-10-01T16:05:40+00:00", "state": "checked", "conceptsDone": 3, "conceptCount": 3,
                   "checks": [
-                    { "checkId": "CHECK2", "checkNumber": 2, "takenAt": "2026-10-08T16:05:40+00:00", "right": 2, "of": 2, "wrong": [] },
-                    { "checkId": "CHECK1", "checkNumber": 1, "takenAt": "2026-10-04T16:05:40+00:00", "right": 1, "of": 2,
-                      "wrong": [ { "conceptId": "c2", "title": "Comparing fractions" } ] }
+                    { "checkId": "plan:gegp102:1", "checkNumber": 1, "takenAt": "2026-10-04T16:05:40+00:00", "right": 1, "of": 2,
+                      "wrong": [ { "conceptId": "c2", "title": "Concept 2" } ] }
                   ] }
               ],
               "nextCursor": null
             }
-            """
-                .Replace("CHECK1", checkIds[0].ToString("D"), StringComparison.Ordinal)
-                .Replace("CHECK2", checkIds[1].ToString("D"), StringComparison.Ordinal),
+            """,
             await response.Content.ReadAsStringAsync()
         );
     }
@@ -207,40 +201,19 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
 
     public void Dispose() => factory.Dispose();
 
-    private readonly List<Guid> checkIds = [];
+    private ProgressSeed Seed => new(new SqlProbe(sql.ConnectionString));
 
     private async Task StartAsync((Guid FamilyId, Guid ChildId) child, string chapterId, int concepts, DateTimeOffset at)
     {
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IProgressRepository>()
-            .StartAttemptAsync(new ChapterRef(child.FamilyId, child.ChildId, LoadedClass, chapterId), Guid.NewGuid(), concepts, "v1", at, CancellationToken.None);
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, LoadedClass, chapterId, concepts);
+        await Seed.StartAsync(child.ChildId, chapterId, at);
     }
 
-    private async Task DoneAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds)
-    {
-        using var scope = factory.Services.CreateScope();
-        var progress = scope.ServiceProvider.GetRequiredService<IProgressRepository>();
-        foreach (var conceptId in conceptIds)
-        {
-            await progress.MarkConceptDoneAsync(new ChapterRef(child.FamilyId, child.ChildId, LoadedClass, chapterId), conceptId, Day, CancellationToken.None);
-        }
-    }
+    private Task TaughtAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds) =>
+        Seed.TaughtAsync(child.ChildId, chapterId, Day, conceptIds);
 
-    private async Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId, DateTimeOffset at, params (bool Right, string Id, string Title)[] marks)
-    {
-        var checkId = Guid.NewGuid();
-        checkIds.Add(checkId);
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IProgressRepository>()
-            .RecordCheckAsync(
-                new ChapterRef(child.FamilyId, child.ChildId, LoadedClass, chapterId),
-                checkId,
-                at,
-                [.. marks.Select(mark => new CheckedConcept { ConceptId = mark.Id, Title = mark.Title, Right = mark.Right })],
-                "v1",
-                CancellationToken.None
-            );
-    }
+    private Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId, DateTimeOffset at, params (string ConceptId, bool Right)[] marks) =>
+        Seed.CheckAsync(child.ChildId, chapterId, at, marks);
 
     private async Task<(Guid FamilyId, Guid ChildId)> ReadyChildAsync(HttpClient client)
     {

@@ -2,7 +2,6 @@ using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
-using Lantern.Repository.Entities;
 using static Lantern.Api.Tests.Repository.FamilyRepositoryTests;
 
 namespace Lantern.Api.Tests.Repository;
@@ -173,18 +172,32 @@ public sealed class ChildRepositoryTests(SqlFixture sql) : IDisposable
         var gone = NewChild(family, 0);
         var sibling = NewChild(family, 1);
         await harness.FamilyRepository().RegisterAsync(NewUid(), family, NewParent(family), [gone, sibling], CancellationToken.None);
+        var seed = new ProgressSeed(harness.Sql);
         foreach (var child in new[] { gone, sibling })
         {
-            var chapter = new ChapterRef(family.FamilyId, child.ChildId, 1, "chapter-1");
-            await harness.ProgressRepository().StartAttemptAsync(chapter, Guid.NewGuid(), 2, "v1", DateTimeOffset.UtcNow, CancellationToken.None);
-            await harness.ProgressRepository().MarkConceptDoneAsync(chapter, "c1", DateTimeOffset.UtcNow, CancellationToken.None);
+            await seed.StartAsync(child.ChildId, "chapter-1", DateTimeOffset.UtcNow);
+            await seed.TaughtAsync(child.ChildId, "chapter-1", DateTimeOffset.UtcNow, "c1");
         }
 
         await harness.ChildRepository().RemoveAsync(family.FamilyId, gone.ChildId, CancellationToken.None);
 
-        Assert.Empty(await harness.Sql.RowsAsync<ChapterAttemptEntity>(row => row.ChildId == gone.ChildId));
-        Assert.Empty(await harness.Sql.RowsAsync<ConceptDoneEntity>(row => row.ChildId == gone.ChildId));
-        Assert.Single(await harness.Sql.RowsAsync<ChapterAttemptEntity>(row => row.ChildId == sibling.ChildId));
+        Assert.Equal(0, await harness.Sql.ProgressRowsAsync(gone.ChildId));
+        Assert.Equal(3, await harness.Sql.ProgressRowsAsync(sibling.ChildId));
+    }
+
+    [Fact]
+    public async Task AddOrGetAsync_AnIdAnotherFamilysChildHas_IsRefused_AndTheirChildStaysTheirs()
+    {
+        var mine = await RegisteredAsync(1);
+        var theirs = await RegisteredAsync(1);
+        var taken = (await harness.ChildRepository().CollectionAsync(theirs.FamilyId, CancellationToken.None)).Single();
+        var added = NewChild(mine, 0);
+        added.ChildId = taken.ChildId;
+
+        await Errors.ThrowsAsync(LanternErrorCode.ChildIdTaken, () => harness.ChildRepository().AddOrGetAsync(added, CancellationToken.None));
+
+        Assert.Single(await harness.ChildRepository().CollectionAsync(theirs.FamilyId, CancellationToken.None));
+        Assert.Single(await harness.ChildRepository().CollectionAsync(mine.FamilyId, CancellationToken.None));
     }
 
     [Fact]

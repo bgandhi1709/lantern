@@ -2,7 +2,7 @@ namespace Lantern.Api.Models;
 
 public sealed class CheckModel
 {
-    public Guid CheckId { get; set; }
+    public string CheckId { get; set; }
 
     public int CheckNumber { get; set; }
 

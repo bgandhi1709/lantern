@@ -80,6 +80,7 @@ internal sealed class ProblemExceptionHandler(ILogger<ProblemExceptionHandler> l
             LanternErrorCode.ChildLimitReached => (HttpStatusCode.Conflict, "child-limit-reached", "Child limit reached", "A family holds at most six children."),
             LanternErrorCode.ChapterNotPlanned => (HttpStatusCode.Conflict, "chapter-not-planned", "Chapter not planned", "Plan this chapter first."),
             LanternErrorCode.ConceptsAllDone => (HttpStatusCode.Conflict, "concepts-all-done", "Every concept is done", "Every concept of this plan is already done."),
+            LanternErrorCode.ChildIdTaken => (HttpStatusCode.Conflict, "child-id-taken", "Child id taken", "A child with this id already exists."),
             LanternErrorCode.ChildDeleting => (HttpStatusCode.Conflict, "child-deleting", "Child is being deleted", "This child is being deleted."),
             LanternErrorCode.FamilyIdTaken => (HttpStatusCode.Conflict, "family-id-taken", "Family id taken", "A family with this id already exists."),
             LanternErrorCode.ClassNotAvailable => (HttpStatusCode.BadRequest, "class-not-available", "Class not available", "Lantern does not have books for this Class on the Family's Board yet."),

@@ -147,11 +147,11 @@ Lantern's guide for teaching one Chapter, built from the Chapter's Concepts in b
 _Avoid_: Lesson plan, session plan, schedule
 
 **Attempt**:
-One go at teaching and verifying a Chapter: a Plan, then the Checks taken on it. A Chapter can have many Attempts: each new Plan starts one, and every Attempt and every Check is kept, with its marks.
+One pass at a Plan that ends in one Check. The Parent taps Start to begin the first; after a Check, Teach again starts the next with the Concepts taught afresh, and Check again starts the next with the Concepts carried over, straight to a new Check. A Plan has at most three Attempts. Every Attempt and every Check is kept, with its marks.
 _Avoid_: Round, session
 
 **Chapter state**:
-Where a Chapter stands for a Child, read from its latest Attempt: Not started (no Attempt), Planned, Taught (every Concept of the Plan done) or Checked (a Check was taken). A new Plan on a Checked Chapter makes it Planned again, and the earlier marks stay in its history.
+Where a Chapter stands for a Child, read from its newest Plan and that Plan's latest Attempt: Not started (no Plan started), Planned (started), Taught (every Concept of the Attempt taught), Checked (the Attempt's Check was taken) or Done (the Parent closed the Plan as Done). Regenerate closes the Plan and starts a new one, which makes the Chapter Planned again. A closed Plan never changes, and its marks stay in the History.
 _Avoid_: Stage (a band of Classes), status
 
 **Chapter summary**:
@@ -163,11 +163,23 @@ One or two quick questions the Parent asks right after a Concept, on what was ju
 _Avoid_: Quiz, mini quiz, Check
 
 **Check**:
-The Parent's assessment, at the end of a Chapter, of whether the teaching landed. Questions are drawn from across the Chapter's Concepts, never repeating a Recall; the Parent asks each aloud and marks it right or wrong. Each question keeps its Concept, so a Check scores the Chapter and each Concept. A Chapter can be checked again; every Check is kept.
+The Parent's assessment, at the end of an Attempt, of whether the teaching landed. Its questions are new each time, drawn from across the Concepts taught in the Attempt, never repeating a Recall or an earlier Check's question; the Parent asks each aloud and marks it right or wrong. Each question keeps its Concept, so a Check scores the Chapter and each Concept. Lantern never sets a pass mark: the Parent decides whether a score is enough.
 _Avoid_: Test, quiz, exam, assessment
 
+**Concept score**:
+The share of a Concept's questions the Child got right in the latest Check of its Chapter's newest checked Plan. After a Regenerate, the previous Plan's score stands until the new Plan is checked. Earlier Checks stay in the History but do not count.
+_Avoid_: Concept accuracy, mastery
+
+**Done**:
+The Parent's call that a Chapter's teaching is enough, whatever its score. It closes the Plan, which then never changes.
+_Avoid_: Passed, complete, mastered
+
+**Regenerate**:
+The Parent's choice, after a Check, to close the Plan and start a new one for the same Chapter. The closed Plan and its marks stay in the History.
+_Avoid_: Plan again, redo
+
 **Weak Concept**:
-A Concept the Child got wrong in the Chapter's latest Check.
+A Concept with one of the lowest Concept scores among those the Parent is looking at, such as a Subject's or a Chapter's.
 _Avoid_: Gap, weakness
 
 **General question**:
