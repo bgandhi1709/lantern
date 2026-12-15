@@ -160,6 +160,7 @@ public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture 
     {
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, LoadedClass, "gegp101", 3);
 
         var response = await client.GetAsync(AttemptsOf(child, "gegp101", query));
 
