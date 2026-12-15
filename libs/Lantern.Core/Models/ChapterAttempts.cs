@@ -1,6 +1,6 @@
 namespace Lantern.Core.Models;
 
-public sealed class ChapterAttempts(ChapterHeader chapter, Page<Attempt> page)
+public sealed class ChapterAttempts(ChapterHeader chapter, Page<Attempt> page) : ProgressHistory
 {
     public ChapterHeader Chapter { get; } = chapter;
 
