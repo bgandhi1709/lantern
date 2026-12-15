@@ -36,7 +36,10 @@ if grep -qE '\.(cs|csproj|props|slnx|editorconfig)$|^NuGet.config$|^global.json$
     exit 1
   }
   # The E2E tests need the Docker stack and run in CI's e2e-docker job. Exit code 8 is an assembly with no tests left.
-  quietly '^[[:space:]]+(total|failed):' dotnet test --solution Lantern.slnx --no-build --filter-not-trait "Category=E2E" --ignore-exit-code 8
+  # xUnit runs the tests in a random order; the seed is printed so an order-dependent failure replays with TEST_SEED=<seed>.
+  seed=${TEST_SEED:-$RANDOM}
+  echo "pre-commit: test order seed ${seed}"
+  quietly '^[[:space:]]+(total|failed):' dotnet test --solution Lantern.slnx --no-build --filter-not-trait "Category=E2E" --ignore-exit-code 8 --seed "$seed"
 fi
 
 if grep -q '^client/lantern-android/' <<<"$staged"; then

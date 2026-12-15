@@ -21,6 +21,9 @@ if ! host=$(az sql server show -g "$RG" -n "$SERVER" --query fullyQualifiedDomai
   echo "SQL server ${SERVER} does not exist yet; nothing to migrate."
   exit 0
 fi
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  echo "::add-mask::${host}"
+fi
 if ! az sql db show -g "$RG" -s "$SERVER" -n "$DATABASE" -o none 2>/dev/null; then
   echo "Database ${DATABASE} does not exist yet; nothing to migrate."
   exit 0

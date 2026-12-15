@@ -108,7 +108,8 @@ Everything on a phone can be read by whoever holds an unlocked phone, a backup, 
 - React Native Testing Library drives the screens with the API and the Firebase session faked.
 - Every storage rule above has a test: missing value, corrupt value, old version, clear on sign out.
 - Test behaviour a Parent sees (text, disabled buttons, navigation), not component internals.
+- Tests mock `src/shared/api` as a whole, so a pure helper (a path builder, a formatter) lives in its own module, such as `src/shared/api/paths.ts`, and callers import it from that file.
 
 ## Enforced by tools
 
-Where a rule can be a lint rule, make it one instead of trusting this page: `no-explicit-any`, `no-non-null-assertion`, `no-console`, `no-restricted-imports` for AsyncStorage and SecureStore outside `src/shared/storage`, for `@react-native-firebase/app` and `auth` outside `src/shared/session`, for `analytics` and `perf` outside `src/shared/analytics`, for the Google sign-in module outside `src/auth`, for the crypto library outside `src/shared/crypto`, import-boundary rules between features, and `no-restricted-syntax` for app text written in JSX or label props instead of `src/shared/i18n`. A rule a review caught twice becomes a check.
+Where a rule can be a lint rule, make it one instead of trusting this page: `no-explicit-any`, `no-non-null-assertion`, `no-console`, `no-restricted-imports` for AsyncStorage and SecureStore outside `src/shared/storage`, for `@react-native-firebase/app` and `auth` outside `src/shared/session`, for `analytics` and `perf` outside `src/shared/analytics`, for the Google sign-in module outside `src/auth`, for the crypto library outside `src/shared/crypto`, import-boundary rules between features, `no-restricted-syntax` for app text written in JSX or label props instead of `src/shared/i18n`, and for a `key` on a `ScrollView`, `FlatList` or `SectionList` (it remounts the list and everything in it). A rule a review caught twice becomes a check.

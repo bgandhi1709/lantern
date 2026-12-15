@@ -46,6 +46,8 @@ When an idea, request or edit would depart from it, in ideation or in implementa
 4. Ask the user to rethink: keep the established path, or supersede it deliberately.
 5. Proceed only after an answer. If the decision is superseded, record it first: append a dated decision-log entry, or add an ADR for a hard-to-reverse call. Never rewrite history.
 
+A change of structure asked for in the middle of a PR (a class moved, an interface reshaped, an endpoint moved) is shown first as a before-and-after call tree in chat, and coded only after a one-word yes. One sketch replaces a round of refactor commits and their revert.
+
 Applies to architecture, data layout, domain terms, the cycle itself and the coding standards. It does not apply to details the record does not cover.
 
 ## Tech routing (step 2)

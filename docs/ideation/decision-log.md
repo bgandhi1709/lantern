@@ -784,3 +784,14 @@ The Performance reviewer then found more, also fixed:
 Left as they are, with the reason: the Plan screen still asks the API whether the Plan is started, because the Plan screen can be reached without a Chapter row (#231 redraws Chapter progress and may carry it); Start still answers with the Plan's progress, because a write returns what the screen shows next. Older code outside this PR has the same faults, not fixed here: `usePlan` prefetches every Concept's video and `useConceptMedia` asks for the same sources again, `usePlan` reads the Family on every Plan screen, and `useSubmit` cannot cancel its request.
 
 Two small behaviours of #230 that were not written down: Back on the Plan screen waits while Start is in flight (bounded by the API timeout, so it cannot trap the Parent), and the taps `start-plan` and `continue-plan` are counted in analytics.
+
+### D154. Only main deploys UAT; the environment guards what review missed (2026-12-15, retro of #230)
+
+The #230 retro turned its mistakes into checks:
+
+- UAT deploys from `main` only (a merge or a manual run there). The `deploy-uat` label is gone, along with the 44 branch deployment records; each pushed fix used to redeploy UAT.
+- `infra/migrate-sql.sh` masks the SQL host in the Actions log, so no message can print the server name again (D61, D153).
+- A Claude Code hook refuses a Maestro flow that clears state, signs out, registers, or adds or deletes a Child or Family, unless every target is an emulator (D152).
+- Lint refuses a `key` on a scroll view, the cause of the video player rebuilt on every page. `react/no-array-index-key` was tried and dropped: the app's index-keyed lists are fixed and can hold repeated items, so the index is the right key for them.
+- The API tests run in a seeded random order. The seed is printed in pre-commit and CI, and `TEST_SEED=<seed>` replays an order-dependent failure.
+- A change of structure asked for in the middle of a PR is sketched as a call tree before it is coded. A design change edits its numbered board in place. A pure helper lives outside the modules that tests mock. Notes on testing with the phone are in `docs/agents/app-workflow.md`.
