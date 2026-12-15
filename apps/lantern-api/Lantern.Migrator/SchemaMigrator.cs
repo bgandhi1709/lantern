@@ -14,13 +14,23 @@ public static class SchemaMigrator
 
     private const string AzureFolder = ".Azure.";
 
-    public static TimeSpan TimeFirstConnection(string connectionString)
+    public static TimeSpan WakeDatabase(string connectionString, int attempts = 8, TimeSpan? pause = null)
     {
         var started = Stopwatch.GetTimestamp();
-        using var connection = new SqlConnection(connectionString);
-        connection.Open();
-
-        return Stopwatch.GetElapsedTime(started);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var connection = new SqlConnection(connectionString);
+                connection.Open();
+                return Stopwatch.GetElapsedTime(started);
+            }
+            catch (SqlException exception) when (attempt < attempts)
+            {
+                Console.WriteLine($"Database not awake yet (attempt {attempt} of {attempts}): {exception.Message}");
+                Thread.Sleep(pause ?? TimeSpan.FromSeconds(10));
+            }
+        }
     }
 
     public static void Apply(string connectionString, bool logToConsole = false)

@@ -732,3 +732,7 @@ The founder ideated progress tracking for Milestone 12 after the read-only Plan 
 ### D146. Start: progress is its own resource beside the Plan, and `ProgressService` writes it (2026-12-14, issue #230)
 
 `GET` and `POST v1/children/{childId}/chapters/{chapterId}/plan/progress` read and start the Child's open Plan; the Plan response gains `planId`, which Start sends back. Progress is not part of the Plan response: the phone keeps Plan content in memory and progress changes under it, and the video requests read the Plan and need no progress query. `ProgressService` owns the writes, so `SubjectService` stays a read-only view. Start locks the `Child` row and returns any open Plan on the Chapter, so a repeat starts nothing. On the phone the Start button gives way to "Started"; if progress cannot be read the button is still offered, since pressing it again is safe. Refusing a write under a closed Plan (`plan-closed`) arrives with the first way to close one (#233).
+
+### D147. The migrator wakes a paused database before it migrates (2026-12-15, issue #230)
+
+Two UAT releases (PR #222 and #226) failed in the migrator with a timeout while the serverless database woke from pause, so every release after an idle spell failed once. The migrator now retries its first login up to eight times, 10 seconds apart, with a 60 second connection timeout, and only then applies the schema. It prints how long the wake took. This replaces "wake from pause fails fast" for the migrator only (ADR-0021 amended); the apps still have no retry policy.
