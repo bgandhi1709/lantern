@@ -1,6 +1,6 @@
 namespace Lantern.Api.Models;
 
-public sealed class PlanProgressModel
+public sealed class ProgressModel
 {
     public bool Started { get; set; }
 

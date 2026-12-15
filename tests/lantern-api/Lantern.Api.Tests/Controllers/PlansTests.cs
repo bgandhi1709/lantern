@@ -89,7 +89,7 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
     [Theory]
     [InlineData("plan")]
-    [InlineData("plan/progress")]
+    [InlineData("progress/plan")]
     [InlineData("concepts/zzbk101-c1/video")]
     [InlineData("concepts/zzbk101-c1/poster")]
     public async Task AnotherFamilysChild_IsExactlyAsNotFoundAsAnIdThatDoesNotExist(string path)
@@ -330,6 +330,22 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
     }
 
     [Theory]
+    [InlineData("ask")]
+    [InlineData("Plans")]
+    public async Task Progress_OfAKindNotTracked_Is404ProgressKindUnknown(string kind)
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var read = await client.GetAsync(Of(child.ChildId, $"progress/{kind}"));
+        var start = await client.PostAsJsonAsync(Of(child.ChildId, $"progress/{kind}"), new { id = PlanId });
+
+        Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+        Assert.Equal("progress-kind-unknown", await read.ProblemCodeAsync());
+        Assert.Equal("progress-kind-unknown", await start.ProblemCodeAsync());
+    }
+
+    [Theory]
     [InlineData("plan:zzbk102")]
     [InlineData("plan:zzzz999")]
     public async Task Start_APlanIdThatIsNotTheChaptersPlan_Is404PlanNotFound_AndStartsNothing(string planId)
@@ -376,10 +392,10 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
     private const string PlanId = $"plan:{PlanSeed.Chapter}";
 
-    private static Uri ProgressOf(Guid childId) => Of(childId, "plan/progress");
+    private static Uri ProgressOf(Guid childId) => Of(childId, "progress/plan");
 
     private static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid childId, string planId = PlanId) =>
-        client.PostAsJsonAsync(ProgressOf(childId), new { planId });
+        client.PostAsJsonAsync(ProgressOf(childId), new { id = planId });
 
     private static async Task<JsonNode> ChapterAsync(HttpClient client, Guid childId)
     {

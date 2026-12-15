@@ -24,7 +24,7 @@ async function openPlan(answerPlan?: () => unknown, progress?: unknown) {
   if (progress) {
     const real = get.getMockImplementation();
     get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) => {
-      if (!path.endsWith('/plan/progress')) return real?.(path, schema);
+      if (!path.endsWith('/progress/plan')) return real?.(path, schema);
       return progress instanceof Error ? Promise.reject(progress) : Promise.resolve(progress);
     });
   }
@@ -47,7 +47,10 @@ async function openPlan(answerPlan?: () => unknown, progress?: unknown) {
   return { user };
 }
 
-const planCalls = () => get.mock.calls.filter(([path]: [string]) => path.endsWith('/plan')).length;
+const planCalls = () =>
+  get.mock.calls.filter(
+    ([path]: [string]) => path.endsWith('/plan') && !path.includes('/progress/'),
+  ).length;
 
 const conceptRow = (name: RegExp) => screen.getByRole('button', { name });
 
@@ -184,9 +187,9 @@ describe('Plan', () => {
     expect(await screen.findByText('Started')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeOnTheScreen();
     expect(post).toHaveBeenCalledWith(
-      `/v1/children/${AARYA}/chapters/zzbk101/plan/progress`,
+      `/v1/children/${AARYA}/chapters/zzbk101/progress/plan`,
       expect.anything(),
-      { planId: 'plan:zzbk101' },
+      { id: 'plan:zzbk101' },
     );
   });
 

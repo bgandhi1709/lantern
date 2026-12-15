@@ -73,6 +73,7 @@ internal sealed class ProblemExceptionHandler(ILogger<ProblemExceptionHandler> l
             LanternErrorCode.FamilyNotFound => (HttpStatusCode.NotFound, "family-not-found", "Family not found", "No such family."),
             LanternErrorCode.ChapterNotFound => (HttpStatusCode.NotFound, "chapter-not-found", "Chapter not found", "No such chapter for this child."),
             LanternErrorCode.PlanNotFound => (HttpStatusCode.NotFound, "plan-not-found", "Plan not found", "This chapter has no plan yet."),
+            LanternErrorCode.ProgressKindUnknown => (HttpStatusCode.NotFound, "progress-kind-unknown", "Progress kind unknown", "Progress is not tracked for this kind."),
             LanternErrorCode.ConceptNotFound => (HttpStatusCode.NotFound, "concept-not-found", "Concept not found", "No such concept in this chapter's plan."),
             LanternErrorCode.MediaNotFound => (HttpStatusCode.NotFound, "media-not-found", "Media not found", "This concept has no such media."),
             LanternErrorCode.InvalidSearch => (HttpStatusCode.BadRequest, "invalid-search", "Invalid search", "The search text must be at most 64 characters."),

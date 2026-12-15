@@ -50,14 +50,14 @@ export function fetchPlan(childId: string, chapterId: string) {
 }
 
 const progressPath = (childId: string, chapterId: string) =>
-  `${chapterPath(childId, chapterId)}/plan/progress`;
+  `${chapterPath(childId, chapterId)}/progress/plan`;
 
 export function fetchPlanProgress(childId: string, chapterId: string) {
   return api.get(progressPath(childId, chapterId), ProgressResponse);
 }
 
 export function startPlan(childId: string, chapterId: string, planId: string) {
-  return api.post(progressPath(childId, chapterId), ProgressResponse, { planId });
+  return api.post(progressPath(childId, chapterId), ProgressResponse, { id: planId });
 }
 
 export async function conceptMedia(
