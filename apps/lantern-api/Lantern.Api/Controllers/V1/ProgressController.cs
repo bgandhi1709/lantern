@@ -16,11 +16,11 @@ namespace Lantern.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("v1/children/{childId:guid}/progress/{kind:maxlength(64)}/{targetId:maxlength(64)}")]
 [EnableRateLimiting(RateLimits.Children)]
-public sealed class ProgressController(IPlanProgressService plans, IMapper mapper) : ControllerBase
+public sealed class ProgressController(IServiceProvider services, IMapper mapper) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<ProgressModel>> Get(Guid childId, string targetId, string kind, CancellationToken cancellationToken) =>
-        Ok(mapper.Map<ProgressModel>(await PlanOnly(kind).OfAsync(childId, targetId, cancellationToken)));
+        Ok(mapper.Map<ProgressModel>(await ServiceOf(kind).OfAsync(childId, targetId, cancellationToken)));
 
     [HttpPost]
     [RequestSizeLimit(1024)]
@@ -33,9 +33,9 @@ public sealed class ProgressController(IPlanProgressService plans, IMapper mappe
     )
     {
         ArgumentNullException.ThrowIfNull(request);
-        return Ok(mapper.Map<ProgressModel>(await PlanOnly(kind).StartAsync(childId, targetId, request.ContentId, cancellationToken)));
+        return Ok(mapper.Map<ProgressModel>(await ServiceOf(kind).StartAsync(childId, targetId, request.ContentId, cancellationToken)));
     }
 
-    private IPlanProgressService PlanOnly(string kind) =>
-        kind == ProgressKind.Plan ? plans : throw new LanternException(LanternErrorCode.ProgressKindUnknown);
+    private IProgressService ServiceOf(string kind) =>
+        services.GetKeyedService<IProgressService>(kind) ?? throw new LanternException(LanternErrorCode.ProgressKindUnknown);
 }

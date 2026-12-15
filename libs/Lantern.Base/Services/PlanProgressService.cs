@@ -6,9 +6,9 @@ using Lantern.Core.Service;
 
 namespace Lantern.Base.Services;
 
-internal sealed class PlanProgressService(ISubjectService subjects, IServiceBase<Child> children, IProgressRepository progress) : IPlanProgressService
+internal sealed class PlanProgressService(ISubjectService subjects, IServiceBase<Child> children, IProgressRepository progress) : IProgressService
 {
-    public async Task<PlanProgress> OfAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
+    public async Task<Progress> OfAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
     {
         await subjects.PlanAsync(childId, chapterId, cancellationToken);
         var child = await children.SingleAsync(childId, cancellationToken);
@@ -16,7 +16,7 @@ internal sealed class PlanProgressService(ISubjectService subjects, IServiceBase
         return await progress.OpenPlanAsync(child.FamilyId, childId, chapterId, cancellationToken) ?? new PlanProgress();
     }
 
-    public async Task<PlanProgress> StartAsync(Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
+    public async Task<Progress> StartAsync(Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
     {
         var plan = await subjects.PlanAsync(childId, chapterId, cancellationToken);
         if (plan.PlanId != planId)
