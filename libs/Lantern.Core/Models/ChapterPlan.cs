@@ -6,6 +6,8 @@ public sealed class ChapterPlan(BoardType board, ChapterPlace place, string plan
 {
     public BoardType Board { get; } = board;
 
+    public ChapterPlace Place { get; } = place;
+
     public string BookId { get; } = place.Chapter.BookId;
 
     public string ChapterId { get; } = place.Chapter.ChapterId;

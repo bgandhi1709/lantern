@@ -223,8 +223,8 @@ export function answerLikeTheApi(get: jest.Mock, familyKey: string, miraAdded = 
     if (kind === 'subjects' && tail === 'chapters') {
       return schema.parse(chaptersPageOf(CHAPTER_ROWS[`${childId}/${name}`] ?? [], path));
     }
-    if (kind === 'progress' && name === 'plan')
-      return schema.parse({ started: false, attemptNumber: null, ...historyPageOf(tail, path) });
+    if (kind === 'chapters' && path.split('?')[0].endsWith('/plan/progress'))
+      return schema.parse({ started: false, attemptNumber: null, ...historyPageOf(name, path) });
     if (kind === 'chapters' && tail === 'plan')
       return schema.parse({ ...SHARING_PLAN, chapterId: name, planId: `plan:${name}` });
     return schema.parse(SUBJECTS[childId]);

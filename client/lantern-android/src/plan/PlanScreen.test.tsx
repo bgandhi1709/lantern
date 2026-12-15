@@ -24,7 +24,7 @@ async function openPlan(answerPlan?: () => unknown, progress?: unknown) {
   if (progress) {
     const real = get.getMockImplementation();
     get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) => {
-      if (!path.includes('/progress/plan/')) return real?.(path, schema);
+      if (!path.endsWith('/plan/progress')) return real?.(path, schema);
       return progress instanceof Error ? Promise.reject(progress) : Promise.resolve(progress);
     });
   }
@@ -49,7 +49,7 @@ async function openPlan(answerPlan?: () => unknown, progress?: unknown) {
 
 const planCalls = () =>
   get.mock.calls.filter(
-    ([path]: [string]) => path.endsWith('/plan') && !path.includes('/progress/'),
+    ([path]: [string]) => path.endsWith('/plan') && !path.includes('/plan/progress'),
   ).length;
 
 const conceptRow = (name: RegExp) => screen.getByRole('button', { name });
@@ -187,9 +187,9 @@ describe('Plan', () => {
     expect(await screen.findByText('Started')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeOnTheScreen();
     expect(post).toHaveBeenCalledWith(
-      `/v1/children/${AARYA}/progress/plan/zzbk101`,
+      `/v1/children/${AARYA}/chapters/zzbk101/plan/progress`,
       expect.anything(),
-      { contentId: 'plan:zzbk101' },
+      { planId: 'plan:zzbk101' },
     );
   });
 

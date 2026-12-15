@@ -64,18 +64,15 @@ public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture 
     }
 
     [Fact]
-    public async Task Get_AChapterNeverStarted_IsAnEmptyHistory_WithANotStartedHeader_WithNoWorkspaceForTheChild()
+    public async Task Get_AChapterWithNoPlan_Is404PlanNotFound()
     {
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
 
-        var page = (await client.GetFromJsonAsync<JsonNode>(AttemptsOf(child, "gegp201")))!;
+        var response = await client.GetAsync(AttemptsOf(child, "gegp201"));
 
-        Assert.Empty(page["items"]!.AsArray());
-        Assert.Null(page["nextCursor"]);
-        Assert.Equal(("not-started", 0, 0, 3), ((string)page["chapter"]!["state"]!, (int)page["chapter"]!["attemptCount"]!, (int)page["chapter"]!["checkCount"]!, (int)page["chapter"]!["number"]!));
-        Assert.Null(page["chapter"]!["conceptCount"]);
-        Assert.Empty(await WorkspaceBlobsAsync(child.FamilyId));
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("plan-not-found", await response.ProblemCodeAsync());
     }
 
     [Fact]
@@ -226,7 +223,7 @@ public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture 
     }
 
     private static Uri AttemptsOf((Guid FamilyId, Guid ChildId) child, string chapterId, string query = "") =>
-        new($"/v1/children/{child.ChildId}/progress/plan/{chapterId}{query}", UriKind.Relative);
+        new($"/v1/children/{child.ChildId}/chapters/{chapterId}/plan/progress{query}", UriKind.Relative);
 
     private static async Task<string> ProblemTextAsync(HttpResponseMessage response)
     {

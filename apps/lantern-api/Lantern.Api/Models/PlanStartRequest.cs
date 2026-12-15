@@ -2,9 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Lantern.Api.Models;
 
-public sealed class ProgressStartRequest
+public sealed class PlanStartRequest
 {
     [Required]
     [StringLength(128)]
-    public string ContentId { get; set; }
+    public string PlanId { get; set; }
 }

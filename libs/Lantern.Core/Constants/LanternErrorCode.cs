@@ -30,7 +30,6 @@ public enum LanternErrorCode
     EmailNotVerified,
     NotRegistered,
     PlanNotFound,
-    ProgressKindUnknown,
     ProofRequired,
     SubjectNotFound,
 }
