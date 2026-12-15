@@ -7,6 +7,7 @@ using Lantern.Api.Tests.Infrastructure;
 using Lantern.Core.Constants;
 using Lantern.Core.Models;
 using Lantern.Repository;
+using Lantern.Repository.Entities;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -88,6 +89,7 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
     [Theory]
     [InlineData("plan")]
+    [InlineData("plan/progress")]
     [InlineData("concepts/zzbk101-c1/video")]
     [InlineData("concepts/zzbk101-c1/poster")]
     public async Task AnotherFamilysChild_IsExactlyAsNotFoundAsAnIdThatDoesNotExist(string path)
@@ -259,6 +261,106 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         Assert.False(kept.TryGetValue($"content:{child.FamilyId:N}", out _));
     }
 
+    [Fact]
+    public async Task Progress_OfAPlanOnlyOpened_IsNotStarted_AndTheChapterStaysNotStarted()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(PlanOf(child, PlanSeed.Chapter))).StatusCode);
+
+        var progress = await client.GetStringAsync(ProgressOf(child.ChildId));
+
+        AssertJson("""{ "started": false, "attemptNumber": null }""", progress);
+        Assert.Equal("not-started", await StateOfAsync(client, child.ChildId));
+    }
+
+    [Fact]
+    public async Task Start_ThePlanOfTheChapter_MakesItPlanned_WithAttemptOne_AndNoConceptTaught()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        var planId = (string)(await client.GetFromJsonAsync<JsonNode>(PlanOf(child, PlanSeed.Chapter)))!["planId"]!;
+
+        var response = await StartAsync(client, child.ChildId, planId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertJson("""{ "started": true, "attemptNumber": 1 }""", await response.Content.ReadAsStringAsync());
+        AssertJson("""{ "started": true, "attemptNumber": 1 }""", await client.GetStringAsync(ProgressOf(child.ChildId)));
+        var chapter = await ChapterAsync(client, child.ChildId);
+        Assert.Equal(("planned", 1, 0), ((string)chapter["state"]!, (int)chapter["attemptCount"]!, (int)chapter["conceptsDone"]!));
+    }
+
+    [Fact]
+    public async Task Start_AgainOrTwiceAtOnce_ReturnsTheSameOpenPlan_AndStartsNothingNew()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var together = await Task.WhenAll(StartAsync(client, child.ChildId), StartAsync(client, child.ChildId), StartAsync(client, child.ChildId));
+        var again = await StartAsync(client, child.ChildId);
+
+        foreach (var response in together.Append(again))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            AssertJson("""{ "started": true, "attemptNumber": 1 }""", await response.Content.ReadAsStringAsync());
+        }
+
+        Assert.Equal(1, (int)(await ChapterAsync(client, child.ChildId))["attemptCount"]!);
+    }
+
+    [Fact]
+    public async Task Start_BySecondChildOfTheFamily_SharesThePlanRow_AndKeepsItsOwnProgress()
+    {
+        using var client = Client(NewUid());
+        var first = await ReadyChildAsync(client);
+        var second = Guid.NewGuid();
+        var added = await client.PostAsJsonAsync(
+            ApiClientExtensions.Children,
+            new ChildAddModel { ChildId = second, Name = Locked("Second"), ClassLevel = PlanClass, BirthYear = Locked("2018"), School = Locked("School") }
+        );
+        Assert.True(added.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await StartAsync(client, first.ChildId)).StatusCode);
+        AssertJson("""{ "started": false, "attemptNumber": null }""", await client.GetStringAsync(ProgressOf(second)));
+
+        Assert.Equal(HttpStatusCode.OK, (await StartAsync(client, second)).StatusCode);
+
+        var probe = new SqlProbe(sql.ConnectionString);
+        Assert.Single(await probe.RowsAsync<PlanEntity>(plan => plan.PlanId == PlanId));
+        Assert.Equal(2, (await probe.RowsAsync<PlanProgressEntity>(row => row.ChildId == first.ChildId || row.ChildId == second)).Count);
+    }
+
+    [Theory]
+    [InlineData("plan:zzbk102")]
+    [InlineData("plan:zzzz999")]
+    public async Task Start_APlanIdThatIsNotTheChaptersPlan_Is404PlanNotFound_AndStartsNothing(string planId)
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await StartAsync(client, child.ChildId, planId);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("plan-not-found", await response.ProblemCodeAsync());
+        Assert.Equal("not-started", await StateOfAsync(client, child.ChildId));
+    }
+
+    [Fact]
+    public async Task Start_AnotherFamilysChild_IsExactlyAsNotFoundAsAnIdThatDoesNotExist_AndStartsNothing()
+    {
+        using var owner = Client(NewUid());
+        using var stranger = Client(NewUid());
+        var child = await ReadyChildAsync(owner);
+        await ReadyChildAsync(stranger);
+
+        var theirs = await StartAsync(stranger, child.ChildId);
+        var unknown = await StartAsync(stranger, Guid.NewGuid());
+
+        var theirText = await ProblemTextAsync(theirs);
+        Assert.Equal("child-not-found", theirText.Split('|')[^1]);
+        Assert.Equal((await ProblemTextAsync(unknown)).Split('|')[^1], theirText.Split('|')[^1]);
+        Assert.Equal("not-started", await StateOfAsync(owner, child.ChildId));
+    }
+
     public void Dispose() => factory.Dispose();
 
     private async Task<(Guid FamilyId, Guid ChildId)> ReadyChildAsync(HttpClient client)
@@ -271,6 +373,22 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
         return (family.FamilyId, family.Children.Single().ChildId);
     }
+
+    private const string PlanId = $"plan:{PlanSeed.Chapter}";
+
+    private static Uri ProgressOf(Guid childId) => Of(childId, "plan/progress");
+
+    private static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid childId, string planId = PlanId) =>
+        client.PostAsJsonAsync(ProgressOf(childId), new { planId });
+
+    private static async Task<JsonNode> ChapterAsync(HttpClient client, Guid childId)
+    {
+        var page = (await client.GetFromJsonAsync<JsonNode>(new Uri($"/v1/children/{childId}/subjects/mathematics/chapters", UriKind.Relative)))!;
+
+        return page["items"]![0]!;
+    }
+
+    private static async Task<string> StateOfAsync(HttpClient client, Guid childId) => (string)(await ChapterAsync(client, childId))["state"]!;
 
     private BlobContainerClient Container() => azurite.CreateBlobClient().GetBlobContainerClient(TestSettings.NcertContainer);
 

@@ -4,6 +4,7 @@ using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
 using Lantern.Core.Service;
+using Lantern.Core.Storage;
 using MapsterMapper;
 
 namespace Lantern.Base.Services;
@@ -15,6 +16,7 @@ internal sealed class SubjectService(
     IBoardMediaStore boardMedia,
     IProgressRepository progress,
     IPageCalculator pages,
+    ContentLayout layout,
     IMapper mapper
 ) : ISubjectService
 {
@@ -74,7 +76,7 @@ internal sealed class SubjectService(
         var place = (await ClassAsync(child, board, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
         var concepts = await content.PlanAsync(child.FamilyId, board, child.ClassLevel, place.Chapter.ChapterId, cancellationToken);
 
-        return new ChapterPlan(board, place, child.ClassLevel, concepts);
+        return new ChapterPlan(board, place, layout.PlanDocumentId(place.Chapter.ChapterId), child.ClassLevel, concepts);
     }
 
     public async Task<MediaFile> ConceptMediaAsync(Guid childId, string chapterId, string conceptId, ConceptMedia media, CancellationToken cancellationToken)

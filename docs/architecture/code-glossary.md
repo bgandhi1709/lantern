@@ -91,8 +91,10 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
   through `IServiceBase<Child>` (which scopes it to the caller's Family), reads the Family's Board through `IServiceBase<Family>`
   and reads the class document of that Board and Class through `IContentRepository` (D138). One document serves the Child's
   Subjects, a Subject's Chapters and the place of a Chapter in its Subject, so the three share one guard and one service. It also
-  reads a Chapter's progress and history (`IProgressRepository`, no other service owns it yet) for the Chapters list and the
+  reads a Chapter's progress and history (`IProgressRepository`) for the Chapters list and the
   Chapter history.
+- A service over progress rows has no `ServiceBase` either: `ProgressService` writes the Plan cycle through
+  `IProgressRepository`. It asks `ISubjectService` for the Child's Plan, so the Child, Class and Plan guards live in one place.
 
 **Interactor** (`I{UseCase}Interactor` / `{UseCase}Interactor`, `Lantern.Base/Interactors/`)
 - Meaning: one use case that orchestrates several services, when putting it in one service would make that service

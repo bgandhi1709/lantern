@@ -67,7 +67,9 @@ internal sealed class RepositoryHarness : IDisposable
             new ChildDataFilter<PlanProgressEntity>(children),
             new ChildDataFilter<AttemptProgressEntity>(children),
             new ChildDataFilter<ConceptProgressEntity>(children),
-            new ChildDataFilter<CheckAnswerEntity>(children)
+            new ChildDataFilter<CheckAnswerEntity>(children),
+            children,
+            TimeProvider.System
         );
     }
 

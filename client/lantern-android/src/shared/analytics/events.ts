@@ -31,6 +31,7 @@ export const TAP_NAMES = [
   'open-chapter-history',
   'open-plan',
   'open-concept',
+  'start-plan',
   'next-concept',
   'open-settings',
   'change-appearance',

@@ -1,3 +1,5 @@
+using Lantern.Core.Constants;
+using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
 using Lantern.Repository.Entities;
@@ -17,9 +19,13 @@ internal sealed class ProgressRepository(
     IChildDataFilter<PlanProgressEntity> planFilter,
     IChildDataFilter<AttemptProgressEntity> attemptFilter,
     IChildDataFilter<ConceptProgressEntity> conceptFilter,
-    IChildDataFilter<CheckAnswerEntity> answerFilter
+    IChildDataFilter<CheckAnswerEntity> answerFilter,
+    IBaseDataFilter<ChildEntity> childFilter,
+    TimeProvider clock
 ) : IProgressRepository
 {
+    private static readonly string Active = nameof(ChildStatus.Active);
+
     public async Task<IReadOnlyList<AttemptProgress>> AttemptsAsync(
         Guid familyId,
         Guid childId,
@@ -60,5 +66,66 @@ internal sealed class ProgressRepository(
             };
 
         return await query.ToListAsync(cancellationToken);
+    }
+
+    public async Task<PlanProgress> OpenPlanAsync(Guid familyId, Guid childId, string chapterId, CancellationToken cancellationToken)
+    {
+        var started = planFilter.Implicit(planProgress.EmptyQueryable, children.EmptyQueryable, familyId);
+        var attempts = attemptFilter.Implicit(attemptProgress.EmptyQueryable, children.EmptyQueryable, familyId);
+
+        var query =
+            from progress in started
+            join plan in plans.EmptyQueryable on progress.PlanId equals plan.PlanId
+            where progress.ChildId == childId && progress.ClosedAt == null && plan.ChapterId == chapterId
+            select new PlanProgress
+            {
+                AttemptNumber = attempts
+                    .Where(attempt => attempt.ChildId == progress.ChildId && attempt.PlanId == progress.PlanId)
+                    .Max(attempt => (int?)attempt.AttemptNumber),
+            };
+
+        return await query.SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<PlanProgress> StartAsync(Guid familyId, Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
+    {
+        PlanProgress open = null;
+
+        await children.TransactionAsync(
+            async () =>
+            {
+                await LockActiveChildAsync(familyId, childId, cancellationToken);
+                open = await OpenPlanAsync(familyId, childId, chapterId, cancellationToken) ?? await AddPlanAsync(childId, chapterId, planId, cancellationToken);
+            },
+            cancellationToken
+        );
+
+        return open;
+    }
+
+    private async Task LockActiveChildAsync(Guid familyId, Guid childId, CancellationToken cancellationToken)
+    {
+        var active = childFilter.Implicit(children.EmptyQueryable, familyId).Where(child => child.ChildId == childId && child.Status == Active);
+
+        if (!await children.LockAsync(active, child => child.CreatedAt, cancellationToken))
+        {
+            throw new LanternException(LanternErrorCode.ChildNotFound);
+        }
+    }
+
+    private async Task<PlanProgress> AddPlanAsync(Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
+    {
+        const int firstAttempt = 1;
+        var now = clock.GetUtcNow();
+
+        if (!await plans.EmptyQueryable.AnyAsync(plan => plan.PlanId == planId, cancellationToken))
+        {
+            await plans.TryAddAsync(new PlanEntity { PlanId = planId, ChapterId = chapterId }, cancellationToken);
+        }
+
+        await planProgress.AddAsync(new PlanProgressEntity { ChildId = childId, PlanId = planId, StartedAt = now }, cancellationToken);
+        await attemptProgress.AddAsync(new AttemptProgressEntity { ChildId = childId, PlanId = planId, AttemptNumber = firstAttempt, StartedAt = now }, cancellationToken);
+
+        return new PlanProgress { AttemptNumber = firstAttempt };
     }
 }

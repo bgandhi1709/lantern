@@ -9,7 +9,9 @@ import { ConceptRow } from './ConceptRow';
 import { PlanChapterCard } from './PlanChapterCard';
 import type { ChapterPlan } from './planApi';
 import { PlanStatusView } from './PlanStatusView';
+import { StartFooter } from './StartFooter';
 import type { PlanStatus } from './usePlanRequest';
+import type { StartStatus } from './usePlanStart';
 
 type Props = {
   status: PlanStatus;
@@ -18,6 +20,8 @@ type Props = {
   switcherChildren: HomeChild[];
   sheetOpen: boolean;
   switchFailed: boolean;
+  startStatus: StartStatus;
+  onStart: () => void;
   onBack: () => void;
   onOpenConcept: (conceptId: string) => void;
   onOpenSheet: () => void;
@@ -57,6 +61,9 @@ export function PlanView(props: Props) {
         ListEmptyComponent={<PlanStatusView status={props.status} onTryAgain={props.onTryAgain} />}
         contentContainerClassName="px-4 pb-safe pt-1"
       />
+      {props.status === 'ready' && plan && props.startStatus !== 'unknown' ? (
+        <StartFooter status={props.startStatus} onStart={props.onStart} />
+      ) : null}
       {activeChild ? (
         <ChildSheet
           visible={props.sheetOpen}

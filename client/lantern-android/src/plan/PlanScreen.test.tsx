@@ -1,5 +1,5 @@
 import '@testing-library/react-native/matchers';
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import { AccessibilityInfo } from 'react-native';
 
@@ -15,11 +15,19 @@ import { PlanScreen } from './PlanScreen';
 jest.mock('../shared/api', () => jest.requireActual('../test/fakeApiModule'));
 
 const get = api.get as jest.Mock;
+const post = api.post as jest.Mock;
 const onBack = jest.fn();
 const onOpenConcept = jest.fn();
 
-async function openPlan(answerPlan?: () => unknown) {
+async function openPlan(answerPlan?: () => unknown, progress?: unknown) {
   answerLikeTheApi(get, await registerFamilyOnThisPhone());
+  if (progress) {
+    const real = get.getMockImplementation();
+    get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) => {
+      if (!path.endsWith('/plan/progress')) return real?.(path, schema);
+      return progress instanceof Error ? Promise.reject(progress) : Promise.resolve(progress);
+    });
+  }
   if (answerPlan) {
     const real = get.getMockImplementation();
     get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) =>
@@ -47,6 +55,7 @@ beforeEach(async () => {
   await clearAll();
   forgetPlans();
   get.mockReset();
+  post.mockReset();
   onBack.mockReset();
   onOpenConcept.mockReset();
   createVideoPlayer.mockClear();
@@ -157,5 +166,66 @@ describe('Plan', () => {
 
     await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
     expect(await readValue('activeChildId')).toBe(ROHAN);
+  });
+
+  it('writes nothing when the Plan is only opened', async () => {
+    await openPlan();
+
+    expect(await screen.findByRole('button', { name: 'Start' })).toBeOnTheScreen();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('starts the Plan on Start, and says it has started', async () => {
+    post.mockResolvedValue({ started: true, attemptNumber: 1 });
+    const { user } = await openPlan();
+
+    await user.press(await screen.findByRole('button', { name: 'Start' }));
+
+    expect(await screen.findByText('Started')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeOnTheScreen();
+    expect(post).toHaveBeenCalledWith(
+      `/v1/children/${AARYA}/chapters/zzbk101/plan/progress`,
+      expect.anything(),
+      { planId: 'plan:zzbk101' },
+    );
+  });
+
+  it('shows a Plan already started as started, with no Start button', async () => {
+    await openPlan(undefined, { started: true, attemptNumber: 1 });
+
+    expect(await screen.findByText('Started')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Start' })).not.toBeOnTheScreen();
+  });
+
+  it('ignores a second press and Back while Start runs', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    post.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { user } = await openPlan();
+
+    await user.press(await screen.findByRole('button', { name: 'Start' }));
+    await user.press(screen.getByRole('button', { name: 'Starting' }));
+    await user.press(screen.getByRole('button', { name: 'Back' }));
+
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(onBack).not.toHaveBeenCalled();
+    await act(async () => finish({ started: true, attemptNumber: 1 }));
+  });
+
+  it('says Start failed, and starts on a second try', async () => {
+    post.mockRejectedValueOnce(new ApiError('network', null));
+    post.mockResolvedValue({ started: true, attemptNumber: 1 });
+    const { user } = await openPlan();
+
+    await user.press(await screen.findByRole('button', { name: 'Start' }));
+    expect(await screen.findByText('The Plan could not be started. Try again.')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Start' }));
+
+    expect(await screen.findByText('Started')).toBeOnTheScreen();
+  });
+
+  it('still offers Start when what was done cannot be read, since Start is safe to repeat', async () => {
+    await openPlan(undefined, new ApiError('network', null));
+
+    expect(await screen.findByRole('button', { name: 'Start' })).toBeOnTheScreen();
   });
 });

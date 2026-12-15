@@ -303,6 +303,12 @@ export const en = {
     conceptRow: (number: number, name: string) => `Concept ${number}, ${name}`,
     openConcept: 'Opens the Concept as pages',
     switchFailed: 'The Child could not be switched. Try again.',
+    start: {
+      action: 'Start',
+      starting: 'Starting',
+      started: 'Started',
+      failed: 'The Plan could not be started. Try again.',
+    },
     lesson: {
       close: 'Leave the Concept',
       conceptOf: (number: number, total: number) => `Concept ${number} of ${total}`,
