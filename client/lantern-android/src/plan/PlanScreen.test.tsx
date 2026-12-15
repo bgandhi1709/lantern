@@ -24,7 +24,7 @@ async function openPlan(answerPlan?: () => unknown, progress?: unknown) {
   if (progress) {
     const real = get.getMockImplementation();
     get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) => {
-      if (!path.endsWith('/progress/plan')) return real?.(path, schema);
+      if (!path.includes('/progress/plan/')) return real?.(path, schema);
       return progress instanceof Error ? Promise.reject(progress) : Promise.resolve(progress);
     });
   }
@@ -187,9 +187,9 @@ describe('Plan', () => {
     expect(await screen.findByText('Started')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeOnTheScreen();
     expect(post).toHaveBeenCalledWith(
-      `/v1/children/${AARYA}/chapters/zzbk101/progress/plan`,
+      `/v1/children/${AARYA}/progress/plan/zzbk101`,
       expect.anything(),
-      { id: 'plan:zzbk101' },
+      { contentId: 'plan:zzbk101' },
     );
   });
 

@@ -6,5 +6,5 @@ public sealed class ProgressStartRequest
 {
     [Required]
     [StringLength(128)]
-    public string Id { get; set; }
+    public string ContentId { get; set; }
 }

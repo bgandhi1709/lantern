@@ -12,26 +12,25 @@ namespace Lantern.Api.Controllers.V1;
 [ApiController]
 [Authorize]
 [ApiVersion("1.0")]
-[Route("v1/children/{childId:guid}/chapters/{chapterId:maxlength(64)}/progress/{kind:maxlength(64)}")]
+[Route("v1/children/{childId:guid}/progress/{kind:maxlength(64)}/{targetId:maxlength(64)}")]
 [EnableRateLimiting(RateLimits.Children)]
 public sealed class ProgressController(IProgressService progress, IMapper mapper) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ProgressModel>> Get(Guid childId, string chapterId, string kind, CancellationToken cancellationToken) =>
-        Ok(mapper.Map<ProgressModel>(await progress.OfAsync(kind, childId, chapterId, cancellationToken)));
+    public async Task<ActionResult<ProgressModel>> Get(Guid childId, string targetId, string kind, CancellationToken cancellationToken) =>
+        Ok(mapper.Map<ProgressModel>(await progress.OfAsync(kind, childId, targetId, cancellationToken)));
 
     [HttpPost]
     [RequestSizeLimit(1024)]
     public async Task<ActionResult<ProgressModel>> Start(
         Guid childId,
-        string chapterId,
+        string targetId,
         string kind,
         ProgressStartRequest request,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        return Ok(mapper.Map<ProgressModel>(await progress.StartAsync(kind, childId, chapterId, request.Id, cancellationToken)));
+        return Ok(mapper.Map<ProgressModel>(await progress.StartAsync(kind, childId, targetId, request.ContentId, cancellationToken)));
     }
 }

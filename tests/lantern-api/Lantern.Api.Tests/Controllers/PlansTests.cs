@@ -99,8 +99,8 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         var child = await ReadyChildAsync(owner);
         await ReadyChildAsync(stranger);
 
-        var theirs = await stranger.GetAsync(Of(child.ChildId, path));
-        var unknown = await stranger.GetAsync(Of(Guid.NewGuid(), path));
+        var theirs = await stranger.GetAsync(UriOf(child.ChildId, path));
+        var unknown = await stranger.GetAsync(UriOf(Guid.NewGuid(), path));
 
         Assert.Equal(HttpStatusCode.NotFound, theirs.StatusCode);
         var theirText = await ProblemTextAsync(theirs);
@@ -337,8 +337,8 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
 
-        var read = await client.GetAsync(Of(child.ChildId, $"progress/{kind}"));
-        var start = await client.PostAsJsonAsync(Of(child.ChildId, $"progress/{kind}"), new { id = PlanId });
+        var read = await client.GetAsync(ProgressOf(child.ChildId, kind));
+        var start = await client.PostAsJsonAsync(ProgressOf(child.ChildId, kind), new { contentId = PlanId });
 
         Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
         Assert.Equal("progress-kind-unknown", await read.ProblemCodeAsync());
@@ -392,10 +392,10 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
     private const string PlanId = $"plan:{PlanSeed.Chapter}";
 
-    private static Uri ProgressOf(Guid childId) => Of(childId, "progress/plan");
+    private static Uri ProgressOf(Guid childId, string kind = "plan") => new($"/v1/children/{childId}/progress/{kind}/{PlanSeed.Chapter}", UriKind.Relative);
 
     private static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid childId, string planId = PlanId) =>
-        client.PostAsJsonAsync(ProgressOf(childId), new { id = planId });
+        client.PostAsJsonAsync(ProgressOf(childId), new { contentId = planId });
 
     private static async Task<JsonNode> ChapterAsync(HttpClient client, Guid childId)
     {
@@ -416,6 +416,9 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
     }
 
     private static Uri PlanOf((Guid FamilyId, Guid ChildId) child, string chapterId) => Of(child.ChildId, "plan", chapterId);
+
+    private static Uri UriOf(Guid childId, string path) =>
+        path.StartsWith("progress/", StringComparison.Ordinal) ? new($"/v1/children/{childId}/{path}/{PlanSeed.Chapter}", UriKind.Relative) : Of(childId, path);
 
     private static Uri Of(Guid childId, string path, string chapterId = PlanSeed.Chapter) =>
         new($"/v1/children/{childId}/chapters/{chapterId}/{path}", UriKind.Relative);
