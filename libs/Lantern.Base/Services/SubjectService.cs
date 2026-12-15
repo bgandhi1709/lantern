@@ -14,7 +14,7 @@ internal sealed class SubjectService(
     IServiceBase<Family> families,
     IContentRepository content,
     IBoardMediaStore boardMedia,
-    IProgressRepository progress,
+    IPlanProgressRepository progress,
     IPageCalculator pages,
     ContentLayout layout,
     IMapper mapper

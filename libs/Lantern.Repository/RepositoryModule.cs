@@ -69,7 +69,7 @@ public static class RepositoryModule
         services.TryAddScoped<IRepositoryBase<Core.Models.Child>>(serviceProvider => serviceProvider.GetRequiredService<IChildRepository>());
         services.TryAddScoped<IRepositoryBase<Core.Models.Family>>(serviceProvider => serviceProvider.GetRequiredService<IFamilyRepository>());
         services.TryAddScoped<IActionLedger, ActionLedger>();
-        services.TryAddScoped<IProgressRepository, ProgressRepository>();
+        services.TryAddScoped<IPlanProgressRepository, PlanProgressRepository>();
         services.TryAddKeyedSingleton<IMemoryCache>(
             ContentRepository.CacheKey,
             (serviceProvider, _) =>

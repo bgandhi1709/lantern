@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lantern.Repository;
 
-internal sealed class ProgressRepository(
+internal sealed class PlanProgressRepository(
     IUnitOfWork<ChildEntity> children,
     IUnitOfWork<PlanEntity> plans,
     IUnitOfWork<PlanProgressEntity> planProgress,
@@ -22,7 +22,7 @@ internal sealed class ProgressRepository(
     IChildDataFilter<CheckAnswerEntity> answerFilter,
     IBaseDataFilter<ChildEntity> childFilter,
     TimeProvider clock
-) : IProgressRepository
+) : IPlanProgressRepository
 {
     private static readonly string Active = nameof(ChildStatus.Active);
 
@@ -68,7 +68,7 @@ internal sealed class ProgressRepository(
         return await query.ToListAsync(cancellationToken);
     }
 
-    public async Task<PlanProgress> OpenPlanAsync(Guid familyId, Guid childId, string chapterId, CancellationToken cancellationToken)
+    public async Task<Progress> OpenAsync(Guid familyId, Guid childId, string chapterId, CancellationToken cancellationToken)
     {
         var started = planFilter.Implicit(planProgress.EmptyQueryable, children.EmptyQueryable, familyId);
         var attempts = attemptFilter.Implicit(attemptProgress.EmptyQueryable, children.EmptyQueryable, familyId);
@@ -87,15 +87,15 @@ internal sealed class ProgressRepository(
         return await query.SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<PlanProgress> StartAsync(Guid familyId, Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
+    public async Task<Progress> StartAsync(Guid familyId, Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
     {
-        PlanProgress open = null;
+        Progress open = null;
 
         await children.TransactionAsync(
             async () =>
             {
                 await LockActiveChildAsync(familyId, childId, cancellationToken);
-                open = await OpenPlanAsync(familyId, childId, chapterId, cancellationToken) ?? await AddPlanAsync(childId, chapterId, planId, cancellationToken);
+                open = await OpenAsync(familyId, childId, chapterId, cancellationToken) ?? await AddPlanAsync(childId, chapterId, planId, cancellationToken);
             },
             cancellationToken
         );

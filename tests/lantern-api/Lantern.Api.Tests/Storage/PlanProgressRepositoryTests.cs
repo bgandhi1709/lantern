@@ -4,7 +4,7 @@ using Lantern.Repository;
 namespace Lantern.Api.Tests.Storage;
 
 [Collection(ApiCollection.Name)]
-public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, IDisposable
+public sealed class PlanProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, IDisposable
 {
     private static readonly DateTimeOffset Day = new(2026, 10, 20, 17, 0, 0, TimeSpan.Zero);
     private static readonly string[] NumberPlay = ["gegp103"];
@@ -13,7 +13,7 @@ public sealed class ProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime, ID
     private readonly Guid childId = Guid.NewGuid();
     private readonly RepositoryHarness harness = new(sql.ConnectionString);
 
-    private ProgressRepository Repository => harness.ProgressRepository();
+    private PlanProgressRepository Repository => harness.PlanProgressRepository();
 
     private ProgressSeed Seed => new(harness.Sql);
 

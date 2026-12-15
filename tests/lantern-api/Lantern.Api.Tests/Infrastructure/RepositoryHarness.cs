@@ -52,7 +52,7 @@ internal sealed class RepositoryHarness : IDisposable
         return new(new UnitOfWork<ChildEntity>(context), new UnitOfWork<FamilyEntity>(context), new BaseDataFilter<ChildEntity>(), new BaseDataFilter<FamilyEntity>(), mapper);
     }
 
-    public ProgressRepository ProgressRepository()
+    public PlanProgressRepository PlanProgressRepository()
     {
         var context = NewContext();
         var children = new BaseDataFilter<ChildEntity>();
