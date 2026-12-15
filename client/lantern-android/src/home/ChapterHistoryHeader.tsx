@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { useStrings } from '../shared/i18n';
-import type { ChapterHeader } from './attemptsApi';
+import type { ChapterHeader } from './chapterHistoryApi';
 import { stateLine } from './chapterLabels';
 
 export function ChapterHistoryHeader({ chapter }: { chapter: ChapterHeader }) {

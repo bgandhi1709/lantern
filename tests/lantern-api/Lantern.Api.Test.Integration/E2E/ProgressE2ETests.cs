@@ -137,7 +137,7 @@ public sealed class ProgressE2ETests
 
     private static Uri ChaptersOf(Guid childId, string subjectId, string query = "") => new($"/v1/children/{childId}/subjects/{subjectId}/chapters{query}", UriKind.Relative);
 
-    private static Uri AttemptsOf(Guid childId, string chapterId) => new($"/v1/children/{childId}/chapters/{chapterId}/attempts", UriKind.Relative);
+    private static Uri AttemptsOf(Guid childId, string chapterId) => new($"/v1/children/{childId}/chapters/{chapterId}/plan/progress", UriKind.Relative);
 
     private static async Task<FamilyModel> RegisterAsync(HttpClient client)
     {

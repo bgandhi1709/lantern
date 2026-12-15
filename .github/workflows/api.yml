@@ -3,8 +3,7 @@ name: API - Build, Test and Release
 # Runs only when the API changes, so an infra-only change never triggers it.
 on:
   pull_request:
-    # labeled: adding deploy-uat to an open PR starts its UAT deploy.
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
     paths:
       - apps/lantern-api/**
       - libs/**
@@ -40,10 +39,8 @@ permissions:
 
 env:
   RESOURCE_GROUP: rg-lantern-dev
-  # A push to main, a manual run on main, or a PR labelled deploy-uat releases to uat (still behind the uat approval).
-  # Azure trusts only the pull_request, main and environment:uat token subjects, so a manual run on another branch
-  # cannot sign in; label the PR instead.
-  RELEASE: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'deploy-uat') }}
+  # Only main releases to uat: a push to main or a manual run on main, still behind the uat approval (D152).
+  RELEASE: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
   PARAMS: infra/params/lantern.uat.bicepparam
   # The deploy identity is the SQL server's Entra admin (ADR-0021); the Bicep parameters read it from here.
   SQL_ADMIN_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
@@ -78,7 +75,11 @@ jobs:
       - run: npm install -g azurite@3
       - run: dotnet build Lantern.slnx -c Release
       # The E2E tests (Category=E2E) need the Docker stack; they run in the e2e-docker job.
-      - run: dotnet test --solution Lantern.slnx -c Release --no-build --filter-not-trait "Category=E2E" --ignore-exit-code 8
+      # Random test order; the printed seed replays an order-dependent failure locally (TEST_SEED=<seed> scripts/pre-commit.sh).
+      - run: |
+          seed=$RANDOM
+          echo "Test order seed: ${seed}"
+          dotnet test --solution Lantern.slnx -c Release --no-build --filter-not-trait "Category=E2E" --ignore-exit-code 8 --seed "$seed"
 
   # The same E2E tests the cloud used to run, against the Docker stack in deploy/local: Azurite, the Firebase Auth
   # Emulator and a seeded dev Family. It gates the release.
@@ -156,7 +157,7 @@ jobs:
   deploy:
     name: Deploy - uat
     needs: [image, infra-check]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'deploy-uat')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     # Required reviewers on this environment gate the deployment.
     environment: uat

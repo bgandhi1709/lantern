@@ -48,9 +48,9 @@ The diagram is [`docs/architecture/lantern-architecture.html`](docs/architecture
 - **Content.** The NCERT and SSC Books are in their containers; extracting them is a separate repository. Cosmos DB holds them as documents, loaded once by a one-off migration (ADR-0020, #205); every Child reads the shared copy, so a new Child has Subjects at once (#209).
 - **Family data.** Family, Parent, Child, Plan progress and the action ledger are in Azure SQL on the free offer, through EF Core and a Family filter; the release applies the schema with `Lantern.Migrator` (ADR-0021, #210 to #217, #229).
 - **Infrastructure.** UAT is deployed from Bicep by `api.yml` ([`infra/README.md`](infra/README.md)). Actions are published and subscribed on a CloudAMQP LavinMQ broker (ADR-0018, #176), each subscriber with its own done marker (#177); a failed action waits in a delay queue, is parked after 143 retries and raises a CloudAMQP alarm (#178); one trace through the broker follows (#179).
-- **API.** Register, `me`, Family and Child management (a Child is deleted behind an emailed Delete code, ADR-0019), Workspaces, Subjects, Chapters, a Chapter's Attempts and Checks, and a Chapter's whole Plan with each Concept's video and poster are built (content read from Cosmos DB, #206, #225), and the
+- **API.** Register, `me`, Family and Child management (a Child is deleted behind an emailed Delete code, ADR-0019), Workspaces, Subjects, Chapters, a Chapter's Attempts and Checks, and a Chapter's whole Plan with each Concept's video and poster, and Start, are built (content from Cosmos DB, #206, #225, #230), and the
   end-to-end tests gate each release. Run it locally with [`deploy/local/README.md`](deploy/local/README.md).
-- **Parent app.** Sign-in, registration, Home, Add a child, Chapters (state, search, history), the read-only Plan (#225), Unlock, Settings and anonymous usage
+- **Parent app.** Sign-in, registration, Home, Add a child, Chapters (state, search, history), the Plan with Start (#225, #230), Unlock, Settings and anonymous usage
   numbers after Consent are built ([`client/lantern-android/README.md`](client/lantern-android/README.md)).
 - **Next.** Finish Plan mode (milestone "Pilot - Plan mode"), then Ask and Check.
 

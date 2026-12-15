@@ -10,7 +10,7 @@ using Lantern.Core.Models;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
+public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
 {
     private const int LoadedClass = 8;
     private const int UnloadedClass = 9;
@@ -45,6 +45,7 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
         AssertJson(
             """
             {
+              "started": true, "attemptNumber": 2,
               "chapter": { "chapterId": "gegp102", "number": 2, "title": "Fractions", "subjectId": "mathematics", "subjectName": "Mathematics",
                            "state": "planned", "attemptCount": 2, "checkCount": 1, "conceptsDone": 1, "conceptCount": 3 },
               "items": [
@@ -63,18 +64,15 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
     }
 
     [Fact]
-    public async Task Get_AChapterNeverStarted_IsAnEmptyHistory_WithANotStartedHeader_WithNoWorkspaceForTheChild()
+    public async Task Get_AChapterWithNoPlan_Is404PlanNotFound()
     {
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
 
-        var page = (await client.GetFromJsonAsync<JsonNode>(AttemptsOf(child, "gegp201")))!;
+        var response = await client.GetAsync(AttemptsOf(child, "gegp201"));
 
-        Assert.Empty(page["items"]!.AsArray());
-        Assert.Null(page["nextCursor"]);
-        Assert.Equal(("not-started", 0, 0, 3), ((string)page["chapter"]!["state"]!, (int)page["chapter"]!["attemptCount"]!, (int)page["chapter"]!["checkCount"]!, (int)page["chapter"]!["number"]!));
-        Assert.Null(page["chapter"]!["conceptCount"]);
-        Assert.Empty(await WorkspaceBlobsAsync(child.FamilyId));
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("plan-not-found", await response.ProblemCodeAsync());
     }
 
     [Fact]
@@ -162,6 +160,7 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
     {
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
+        await PlanSeed.PutAsync(cosmos.Content, BoardType.Cbse, LoadedClass, "gegp101", 3);
 
         var response = await client.GetAsync(AttemptsOf(child, "gegp101", query));
 
@@ -225,7 +224,7 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
     }
 
     private static Uri AttemptsOf((Guid FamilyId, Guid ChildId) child, string chapterId, string query = "") =>
-        new($"/v1/children/{child.ChildId}/chapters/{chapterId}/attempts{query}", UriKind.Relative);
+        new($"/v1/children/{child.ChildId}/chapters/{chapterId}/plan/progress{query}", UriKind.Relative);
 
     private static async Task<string> ProblemTextAsync(HttpResponseMessage response)
     {

@@ -8,7 +8,7 @@ const concept = SHARING_PLAN.concepts[1];
 const meta = {
   title: 'Plan/LessonPageView',
   component: LessonPageView,
-  args: { concept, page: { kind: 'intro' }, media: null },
+  args: { concept, page: { kind: 'intro' } },
 } satisfies Meta<typeof LessonPageView>;
 
 export default meta;

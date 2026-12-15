@@ -54,8 +54,12 @@ change: the repositories keep their names and contracts and now read and write S
   private endpoint closes the network side when the environment moves to a virtual network. Accepted cost.
 - **The connection pool is SqlClient's default**: an idle connection is closed after four to eight minutes, so the
   database sees no connection soon after the last request and can pause after `autoPauseDelayMinutes`.
-- **Wake from pause fails fast**: no retry policy. The release prints how long its first connection took. If that wait is
-  over 5 seconds, it must be raised before anything depends on it.
+- **Wake from pause is retried by the migrator only.** A paused database takes longer than one connection allows (over 14 s
+  on UAT). Before it applies anything, the migrator retries its first login, with a 60 s connection timeout, up to eight
+  times 10 s apart, and prints how long the wake took. It retries only while the database is waking (SQL error 40613,
+  not currently available, or a connection timeout); any other error, such as a failed login, fails at once. It prints the
+  error number, never the message, because the message names the server. The apps have no retry policy; the pilot must show whether a Child's
+  first request after an idle spell needs one.
 - **Licences.** `Microsoft.Data.SqlClient.SNI.runtime` and `Microsoft.Identity.Client.NativeInterop` come with SqlClient
   under Microsoft's distributable licence, which was accepted. `System.Security.Cryptography.Pkcs` is pinned to 10.0.13,
   because earlier 10.0.x versions carry a high advisory. `Microsoft.Bcl.Cryptography`, which SqlClient pulls in through `Microsoft.IdentityModel.Tokens`, is pinned to

@@ -1,4 +1,4 @@
-import type { Attempt, ChapterHeader } from '../home/attemptsApi';
+import type { Attempt, ChapterHeader } from '../home/chapterHistoryApi';
 import type { Chapter, SubjectProgress } from '../home/chaptersApi';
 import type { Subject } from '../home/homeApi';
 import type { HomeChild } from '../home/useHome';

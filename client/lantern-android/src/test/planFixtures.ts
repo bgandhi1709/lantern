@@ -23,6 +23,7 @@ const concept = (number: number, name: string, hasVideo: boolean): PlanConcept =
 });
 
 export const SHARING_PLAN: ChapterPlan = {
+  planId: 'plan:zzbk101',
   chapterId: 'zzbk101',
   number: 4,
   title: 'Sharing Fairly',

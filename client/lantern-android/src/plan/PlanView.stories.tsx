@@ -18,6 +18,9 @@ const meta = {
     switcherChildren: [AARYA, { id: 'rohan', name: 'Rohan', classLevel: 3 }],
     sheetOpen: false,
     switchFailed: false,
+    startStatus: 'not-started',
+    onStart: fn(),
+    onContinue: fn(),
     onBack: fn(),
     onOpenConcept: fn(),
     onOpenSheet: fn(),
@@ -32,6 +35,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
+export const Started: Story = { args: { startStatus: 'started' } };
 export const Loading: Story = { args: { status: 'loading', plan: null } };
 export const Failed: Story = { args: { status: 'failed', plan: null } };
 export const NoPlan: Story = { args: { status: 'no-plan', plan: null } };

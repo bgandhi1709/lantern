@@ -3,6 +3,7 @@ using Lantern.Api.Configuration;
 using Lantern.Api.Models;
 using Lantern.Base.Services;
 using Lantern.Core.Constants;
+using Lantern.Core.Models;
 using MapsterMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,13 +16,31 @@ namespace Lantern.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("v1/children/{childId:guid}/chapters/{chapterId:maxlength(64)}")]
 [EnableRateLimiting(RateLimits.Children)]
-public sealed class PlansController(ISubjectService subjects, IMapper mapper) : ControllerBase
+public sealed class PlansController(
+    ISubjectService subjects,
+    [FromKeyedServices(ProgressKind.Plan)] IProgressService<PlanProgress> progress,
+    IMapper mapper
+) : ControllerBase
 {
     private const string NoStore = "no-store";
 
     [HttpGet("plan")]
     public async Task<ActionResult<ChapterPlanModel>> Get(Guid childId, string chapterId, CancellationToken cancellationToken) =>
         Ok(mapper.Map<ChapterPlanModel>(await subjects.PlanAsync(childId, chapterId, cancellationToken)));
+
+    [HttpGet("plan/progress")]
+    public async Task<ActionResult<PlanProgressModel>> Progress(
+        Guid childId,
+        string chapterId,
+        [FromQuery] int? limit,
+        [FromQuery] string cursor,
+        CancellationToken cancellationToken
+    ) => Ok(mapper.Map<PlanProgressModel>(await progress.OfAsync(childId, chapterId, limit, cursor, cancellationToken)));
+
+    [HttpPost("plan/progress")]
+    [RequestSizeLimit(1024)]
+    public async Task<ActionResult<PlanProgressModel>> Start(Guid childId, string chapterId, PlanStartRequest request, CancellationToken cancellationToken) =>
+        Ok(mapper.Map<PlanProgressModel>(await progress.StartAsync(childId, chapterId, request.PlanId, cancellationToken)));
 
     [HttpGet("concepts/{conceptId:maxlength(64)}/video")]
     public Task<IActionResult> Video(Guid childId, string chapterId, string conceptId, CancellationToken cancellationToken) =>

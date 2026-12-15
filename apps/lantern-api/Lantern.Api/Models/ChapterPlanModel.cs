@@ -2,6 +2,8 @@ namespace Lantern.Api.Models;
 
 public sealed class ChapterPlanModel
 {
+    public string PlanId { get; set; }
+
     public string ChapterId { get; set; }
 
     public int Number { get; set; }

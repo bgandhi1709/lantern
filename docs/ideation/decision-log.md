@@ -728,3 +728,70 @@ The founder ideated progress tracking for Milestone 12 after the read-only Plan 
 - **The schema** (ADR-0021 amendments): strict BCNF, PascalCase, no views, nothing derived stored. `Plan`, keyed by the Cosmos document id, is the only content in SQL; Concept and question ids are the Cosmos ids, and names, wording and Concept counts are read from Cosmos by the keys SQL returns. `FamilyId` lives on `Child` only. A Check is one `CheckAnswer` row per question, pointing at its `ConceptProgress` row, so an answer can only score a Concept opened in that Attempt. The snake_case names came from Table Storage and are renamed in place.
 - **Screens** show a score as a bar and a marker, not "3/5". The Start button goes on the Plan screen; the Chapters, Resume and Progress screens get their own issues.
 - **Built in #229.** Progress indexes beyond the keys: `IX_Plan_ChapterId`, `IX_PlanProgress_Open` (open Plans) and `IX_ConceptProgress_Taught` (Concepts by Attempts). No index can hold "one open Plan per Chapter" without copying `ChapterId`, so Start holds it by locking the `Child` row (#230). A Child is keyed on `ChildId`, so an id another Family already uses is refused as `child-id-taken`. Until a Chapter has a second Plan, the history numbers Attempts across the Chapter and a Check's id is `{PlanId}:{AttemptNumber}`, so the app's shapes are unchanged.
+
+### D146. Start: progress is its own resource beside the Plan, and `ProgressService` writes it (2026-12-14, issue #230)
+
+`GET` and `POST v1/children/{childId}/chapters/{chapterId}/plan/progress` read and start the Child's open Plan; the Plan response gains `planId`, which Start sends back. Progress is not part of the Plan response: the phone keeps Plan content in memory and progress changes under it, and the video requests read the Plan and need no progress query. `PlanProgressService` owns the writes (named `ProgressService` until D148), so `SubjectService` stays a read-only view. Start locks the `Child` row and returns any open Plan on the Chapter, so a repeat starts nothing. On the phone the Start button gives way to "Started"; if progress cannot be read the button is still offered, since pressing it again is safe. Refusing a write under a closed Plan (`plan-closed`) arrives with the first way to close one (#233).
+
+### D147. The migrator wakes a paused database before it migrates (2026-12-15, issue #230)
+
+Two UAT releases (PR #222 and #226) failed in the migrator with a timeout while the serverless database woke from pause, so every release after an idle spell failed once. The migrator now retries its first login up to eight times, 10 seconds apart, with a 60 second connection timeout, and only then applies the schema. It prints how long the wake took. This replaces "wake from pause fails fast" for the migrator only (ADR-0021 amended); the apps still have no retry policy.
+
+### D148. Progress is bound to an entity: the Plan is the quantum, behind one generic interface (2026-12-15, issue #230)
+
+Progress is generic, and each business entity has its own. The Plan is the quantum: its progress is stored (`PlanProgress`, with its Attempts, Concepts and Check answers as its records). An Attempt is one try at getting through the Plan-Ask-Check cycle; every cycle has at least one and a Plan at most three, so Attempts are part of a Plan's progress, not an entity of their own. Chapter and Subject progress will be computed from their Plans, in a later story.
+
+`IProgressService` and `IProgressRepository` are the shared interfaces; `PlanProgressService` (registered keyed under `plan`) and `PlanProgressRepository` (through `IPlanProgressRepository`, which adds the Attempts read) are the Plan's. A `CheckProgressService` or `ChildProgressService` would sit beside them the same way. The Attempts read and the building of the history moved out of `SubjectService` into `PlanProgressService`.
+
+Endpoints stay with their entity, so a domain stays contained: `PlansController` serves `GET` and `POST v1/children/{childId}/chapters/{chapterId}/plan/progress`. `GET` returns `started`, `attemptNumber` (the open Plan's newest Attempt), the Chapter header and the page of Attempts with their Checks (`limit`, `cursor`), newest first; Start takes `{ "planId": ... }` and returns the same body. `AttemptsController` and its route `chapters/{chapterId}/attempts` are gone, so a phone built before this release cannot open the history screen. A Chapter with no Plan is `plan-not-found`. A generic `ProgressController` keyed by kind was tried in this PR and dropped for this.
+
+Open for #233: a Plan id is `plan:{chapterId}`, one per Chapter, and `PlanProgress` is keyed on (Child, Plan), so a Regenerated Plan cannot be stored as a second Plan of the Chapter until each generated Plan has its own id.
+
+### D149. Start begins the Plan at Concept 1 (2026-12-15, issue #230)
+
+The founder tried Start on the phone: tapping it only changed the button, so a Parent would not know what happened and would still have to tap Concept 1. Start now starts the Plan and opens Concept 1's first page; the lesson's Next concept button already walks on to the last Concept. On a started Plan the footer offers Continue in place of the "Started" line, which opens Concept 1 until #231 records which Concepts are taught and sends Continue to the first untaught one. A check per Concept at the end of each Concept is planned and not built.
+
+### D150. The phone splits a lesson step into short paragraphs (2026-12-15, issue #230)
+
+The founder found Step 1 one large block of text on the phone. The Plan content has no line breaks: a real Explain step is about 700 characters, 13 sentences, in one string. Splitting is presentation, so it belongs to the phone, not the API or the content: `readableText` breaks a step, and the summary before it, into paragraphs of two sentences, and shows a closing question to the child apart, under "Ask your child". A sentence ends at `.`, `!`, `?` or the Hindi danda followed by a space and a letter that is not lower-case Latin, so decimals and "e.g." stay whole. `ReadableParagraphs` draws it and has stories in English and Hindi.
+
+### D151. Every lesson step shows the Concept's video (2026-12-15, issue #230)
+
+The Plan has no picture per step (#238 holds the idea of using the book's own figures). Until then each step page shows the Concept's looping video above its text, as "Before you start" already did, so no step is text alone. The video is work in progress and only a reference; it is not matched to the step.
+
+### D152. Test on the founder's phone against UAT; one commit and one push per release (2026-12-15, issue #230)
+
+The founder now has a real phone (a 32-bit Redmi 8A, debug build through local Metro), which gives more realistic results than an emulator. It is the default place to verify, talking straight to UAT; the emulator and the local Docker stack run only when the founder asks, for when several people work on Lantern. A flow run on that phone never clears app state, signs out, registers, or adds or deletes a Child or the Family, because they are the founder's own. Work stays uncommitted until the founder says to release: then one commit and one push, because every push runs the workflows and redeploys UAT, and pushing after each fix wasted both. `docs/agents/workflow.md` and `docs/agents/app-workflow.md` carry the rule.
+
+### D153. Performance is a strict standard and a third review axis (2026-12-15, issue #230)
+
+The founder made code smells, dead and repeated code, redundant API calls, leaks, re-rendering and UI bottlenecks, and blocked navigation hard rules (`CODING_STANDARDS.md` section 11) and a third axis of `/code-review`, beside Standards and Spec. The first review under it, on PR #236, found and fixed:
+
+- Every page turn of a Concept re-created the video player, because each page was keyed by its number; the page now stays mounted and scrolls to the top, so one player plays through a Concept (a test counts the players).
+- Start read the Plan and the Child twice in one request; it now builds its answer from what it already read.
+- The Plan screen asked for a page of history to learn one flag; it asks for one row.
+- The migrator retried every SQL error, a failed login included, and printed the error's message, which names the UAT server, into the deploy log (D61). It retries only while the database wakes (error 40613 or a timeout) and prints the error number alone; if it never wakes, it fails with the number alone too, because the 40613 message names the server.
+- `ProgressKind` is an enum; `IProgressService<TProgress>` and `IProgressRepository<TProgress>` are typed by their progress, so nothing casts; the parameters are `targetId` and `contentId` everywhere; the API paths are built once in `src/shared/api/paths.ts`; the history API file is `chapterHistoryApi.ts`.
+
+The Performance reviewer then found more, also fixed:
+
+- The Child was read twice per progress request (once to guard the Plan, once for its Family). `ISubjectService.ChildPlanAsync` returns the Child with the Plan, so it is read once.
+- Every progress read ran two SQL queries (history, then the open Attempt). Each Attempt now carries whether its Plan is open, so one query answers both.
+- The video player was still re-created on Back from the Recall page. It now sits above the page in `LessonView`, hidden and paused on Recall, so one player lasts the whole Concept.
+- The progress read was not cancelled when the Plan screen closed. The API client takes a cancel signal, and the read is aborted on unmount.
+- The page list of a Concept is memoised.
+
+Left as they are, with the reason: the Plan screen still asks the API whether the Plan is started, because the Plan screen can be reached without a Chapter row (#231 redraws Chapter progress and may carry it); Start still answers with the Plan's progress, because a write returns what the screen shows next. Older code outside this PR has the same faults, not fixed here: `usePlan` prefetches every Concept's video and `useConceptMedia` asks for the same sources again, `usePlan` reads the Family on every Plan screen, and `useSubmit` cannot cancel its request.
+
+Two small behaviours of #230 that were not written down: Back on the Plan screen waits while Start is in flight (bounded by the API timeout, so it cannot trap the Parent), and the taps `start-plan` and `continue-plan` are counted in analytics.
+
+### D154. Only main deploys UAT; the environment guards what review missed (2026-12-15, retro of #230)
+
+The #230 retro turned its mistakes into checks:
+
+- UAT deploys from `main` only (a merge or a manual run there). The `deploy-uat` label is gone, along with the 44 branch deployment records; each pushed fix used to redeploy UAT.
+- `infra/migrate-sql.sh` masks the SQL host in the Actions log, so no message can print the server name again (D61, D153).
+- A Claude Code hook refuses a Maestro flow that clears state, signs out, registers, or adds or deletes a Child or Family, unless every target is an emulator (D152).
+- Lint refuses a `key` on a scroll view, the cause of the video player rebuilt on every page. `react/no-array-index-key` was tried and dropped: the app's index-keyed lists are fixed and can hold repeated items, so the index is the right key for them.
+- The API tests run in a seeded random order. The seed is printed in pre-commit and CI, and `TEST_SEED=<seed>` replays an order-dependent failure.
+- A change of structure asked for in the middle of a PR is sketched as a call tree before it is coded. A design change edits its numbered board in place. A pure helper lives outside the modules that tests mock. Notes on testing with the phone are in `docs/agents/app-workflow.md`.

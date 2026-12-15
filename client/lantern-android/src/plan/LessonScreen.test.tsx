@@ -10,6 +10,7 @@ import {
   lastPlayer,
   playerStatus,
   setVideoCacheSizeAsync,
+  playersCreated,
   useVideoPlayer,
 } from '../test/fakeExpoVideo';
 import { fakeRestoredSession } from '../test/fakeFirebaseAuth';
@@ -118,6 +119,21 @@ describe('A Concept, page by page', () => {
     await user.press(screen.getByRole('button', { name: 'Leave the Concept' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps one video player across the pages of a Concept, so turning a page does not restart it', async () => {
+    const { user, next } = await openLesson();
+    await screen.findByTestId('concept-video');
+    playersCreated.count = 0;
+
+    for (let page = 0; page < 5; page += 1) await next();
+    expect(screen.getByRole('button', { name: 'Next Concept' })).toBeOnTheScreen();
+    expect(lastPlayer.current?.pause).toHaveBeenCalled();
+
+    await user.press(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.getByRole('header', { name: /^Step 4/ })).toBeOnTheScreen();
+    expect(playersCreated.count).toBe(0);
   });
 
   it('plays the video at the top on its own, on a loop and muted, with the token in a header', async () => {

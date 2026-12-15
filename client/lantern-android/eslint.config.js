@@ -140,6 +140,12 @@ module.exports = [
           selector,
           message: 'Style with class names (global.css holds the tokens), not a style object.',
         })),
+        {
+          selector:
+            "JSXOpeningElement[name.name=/^(ScrollView|FlatList|SectionList)$/] > JSXAttribute[name.name='key']",
+          message:
+            'A key on a scroll view remounts it and everything inside it on every change. Scroll with a ref instead (scrollTo).',
+        },
       ],
     },
   },

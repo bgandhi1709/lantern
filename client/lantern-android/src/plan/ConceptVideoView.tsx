@@ -8,6 +8,7 @@ type Props = {
   name: string;
   media: ConceptMedia;
   plays: boolean;
+  paused?: boolean;
   videoReady: boolean;
   posterFailed: boolean;
   onPosterFailed: () => void;
@@ -37,7 +38,11 @@ export function ConceptVideoView(props: Props) {
         />
       )}
       {plays && props.videoReady ? (
-        <ConceptVideoPlayer source={media.video} onFailed={props.onVideoFailed} />
+        <ConceptVideoPlayer
+          source={media.video}
+          paused={props.paused ?? false}
+          onFailed={props.onVideoFailed}
+        />
       ) : null}
     </View>
   );

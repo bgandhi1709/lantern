@@ -140,6 +140,31 @@ defaults, suffixes, one type per file, namespaces). Review the rest.
   a set that grows with the data (blobs under a prefix) streams through `Parallel.ForEachAsync` with a fixed
   `MaxDegreeOfParallelism`. Reference: `FamilyRepository.EraseAsync`, `WorkspaceStore`.
 
+### 11. Performance and resource use (strict)
+
+These are hard rules, checked in every code review (`/code-review`). The reference device is the 32-bit Redmi 8A on
+UAT: what is slow or leaks there is a defect, whatever an emulator shows.
+
+- **No dead or repeated code.** A change deletes what it makes unused (members, exports, files, parameters only a
+  test passes, error codes, mappings). The same logic, query fragment or path written twice is extracted once. The
+  code smells in the `/code-review` baseline are reported on every review and fixed unless the founder waives one.
+- **No redundant API calls.** A screen makes one request per thing it shows and asks only for what it reads (a
+  `limit`, not a whole page, to learn one flag). A write returns what the screen shows next, so no GET follows it.
+  On the server one request reads each entity once: pass what a method already loaded to the next, never load the
+  same Plan, Child or row again in the same call. No query per row (N+1).
+- **No leaks.** Every effect undoes what it starts: listeners, subscriptions, timers and in-flight requests are
+  cancelled in its cleanup, and no state is set after unmount. A native resource (video or audio player, camera)
+  is created once per owner and released when the owner unmounts; it is never re-created by a re-render or a page
+  turn. On the server every `IDisposable` is in a `using`, and no static collection grows with the data.
+- **No needless re-rendering or remounting.** Never use a changing `key` to reset a subtree that holds a native
+  resource or heavy content: reset what needs resetting (scroll position, a field) with a ref or state. A pure
+  computation over props runs in `useMemo` on its inputs; a list that can pass about 20 rows is a `FlatList`, not a
+  `map` inside a `ScrollView`. Nothing slow runs during render.
+- **Never block navigation.** The Parent can always leave a screen: Back, close and the system back button work in
+  every state, loading and error included. A guard that holds Back while a write is in flight is bounded by the
+  request timeout and released on success, failure and unmount. No navigation waits on a promise without a
+  timeout.
+
 ## C#
 
 - Write less code. Use a small, safe, well-known package before hand-writing boilerplate.

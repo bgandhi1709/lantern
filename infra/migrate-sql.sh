@@ -4,6 +4,9 @@
 # the server firewall only while the migrator runs. A server that does not exist yet (the first release, before
 # Bicep creates it) is skipped; the release calls this again after Bicep.
 #
+# A serverless database that has paused wakes on its first login, which can take longer than one connection allows,
+# so the migrator retries that first login until the database answers, before it applies anything.
+#
 # Usage: infra/migrate-sql.sh [resource-group] [environment]
 set -euo pipefail
 
@@ -18,6 +21,9 @@ if ! host=$(az sql server show -g "$RG" -n "$SERVER" --query fullyQualifiedDomai
   echo "SQL server ${SERVER} does not exist yet; nothing to migrate."
   exit 0
 fi
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  echo "::add-mask::${host}"
+fi
 if ! az sql db show -g "$RG" -s "$SERVER" -n "$DATABASE" -o none 2>/dev/null; then
   echo "Database ${DATABASE} does not exist yet; nothing to migrate."
   exit 0
@@ -28,7 +34,7 @@ rule="migrate-${GITHUB_RUN_ID:-local}"
 az sql server firewall-rule create -g "$RG" -s "$SERVER" -n "$rule" --start-ip-address "$ip" --end-ip-address "$ip" -o none
 trap 'az sql server firewall-rule delete -g "$RG" -s "$SERVER" -n "$rule" -o none' EXIT
 
-export Sql__ConnectionString="Server=tcp:${host},1433;Database=${DATABASE};Authentication=Active Directory Default;Encrypt=True"
+export Sql__ConnectionString="Server=tcp:${host},1433;Database=${DATABASE};Authentication=Active Directory Default;Encrypt=True;Connection Timeout=60"
 export Sql__AppIdentityName="$IDENTITY"
 Sql__AppIdentityClientId=$(az identity show -g "$RG" -n "$IDENTITY" --query clientId -o tsv)
 export Sql__AppIdentityClientId

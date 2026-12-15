@@ -5,9 +5,9 @@ import { ConceptVideoView } from './ConceptVideoView';
 import type { ConceptMedia } from './planApi';
 import { useVideoCache } from './videoCache';
 
-type Props = { name: string; media: ConceptMedia };
+type Props = { name: string; media: ConceptMedia; paused?: boolean };
 
-export function ConceptVideo({ name, media }: Props) {
+export function ConceptVideo({ name, media, paused = false }: Props) {
   const reduceMotion = useReduceMotion();
   const cacheReady = useVideoCache();
   const [posterFailed, setPosterFailed] = useState(false);
@@ -18,6 +18,7 @@ export function ConceptVideo({ name, media }: Props) {
       name={name}
       media={media}
       plays={!videoFailed && !reduceMotion}
+      paused={paused}
       videoReady={cacheReady}
       posterFailed={posterFailed}
       onPosterFailed={() => setPosterFailed(true)}

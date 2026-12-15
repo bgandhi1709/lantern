@@ -4,6 +4,7 @@ using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
 using Lantern.Core.Repository;
 using Lantern.Core.Service;
+using Lantern.Core.Storage;
 using MapsterMapper;
 
 namespace Lantern.Base.Services;
@@ -13,8 +14,9 @@ internal sealed class SubjectService(
     IServiceBase<Family> families,
     IContentRepository content,
     IBoardMediaStore boardMedia,
-    IProgressRepository progress,
+    IPlanProgressRepository progress,
     IPageCalculator pages,
+    ContentLayout layout,
     IMapper mapper
 ) : ISubjectService
 {
@@ -54,27 +56,17 @@ internal sealed class SubjectService(
         return new SubjectChapters(pages.Slice(matching, limit, cursor), new SubjectProgress(entries));
     }
 
-    public async Task<ChapterAttempts> AttemptsAsync(Guid childId, string chapterId, int? limit, string cursor, CancellationToken cancellationToken)
-    {
-        var child = await ActiveChildAsync(childId, cancellationToken);
-        var board = await BoardAsync(child, cancellationToken);
-        var place = (await ClassAsync(child, board, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
-        var attempts = await progress.AttemptsAsync(child.FamilyId, child.ChildId, [chapterId], cancellationToken);
-        IReadOnlyList<ChapterPlan.PlanConcept> concepts =
-            attempts.Count == 0 ? [] : await content.PlanAsync(child.FamilyId, board, child.ClassLevel, chapterId, cancellationToken);
-        var summary = attempts.Count == 0 ? null : new ChapterProgress(attempts, concepts.Count);
+    public async Task<ChapterPlan> PlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken) =>
+        (await ChildPlanAsync(childId, chapterId, cancellationToken)).Plan;
 
-        return new ChapterAttempts(new ChapterHeader(place, summary), pages.Slice(History(attempts, concepts), limit, cursor));
-    }
-
-    public async Task<ChapterPlan> PlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
+    public async Task<ChildPlan> ChildPlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
     {
         var child = await ActiveChildAsync(childId, cancellationToken);
         var board = await BoardAsync(child, cancellationToken);
         var place = (await ClassAsync(child, board, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
         var concepts = await content.PlanAsync(child.FamilyId, board, child.ClassLevel, place.Chapter.ChapterId, cancellationToken);
 
-        return new ChapterPlan(board, place, child.ClassLevel, concepts);
+        return new ChildPlan(child, new ChapterPlan(board, place, layout.PlanDocumentId(place.Chapter.ChapterId), child.ClassLevel, concepts));
     }
 
     public async Task<MediaFile> ConceptMediaAsync(Guid childId, string chapterId, string conceptId, ConceptMedia media, CancellationToken cancellationToken)
@@ -118,49 +110,6 @@ internal sealed class SubjectService(
 
         return worked;
     }
-
-    private static IReadOnlyList<Attempt> History(IReadOnlyList<AttemptProgress> attempts, IReadOnlyList<ChapterPlan.PlanConcept> concepts)
-    {
-        var names = concepts.ToDictionary(concept => concept.ConceptId, concept => concept.Name);
-
-        return
-        [
-            .. attempts
-                .Select((attempt, index) => new Attempt
-                {
-                    AttemptNumber = index + 1,
-                    PlannedAt = attempt.StartedAt,
-                    ConceptCount = concepts.Count,
-                    ConceptsDone = attempt.ConceptsTaught,
-                    Checks = ChecksOf(attempt, names),
-                })
-                .Reverse(),
-        ];
-    }
-
-    private static IReadOnlyList<Check> ChecksOf(AttemptProgress attempt, Dictionary<string, string> names) =>
-        attempt.CheckedAt is { } takenAt
-            ?
-            [
-                new Check
-                {
-                    CheckId = $"{attempt.PlanId}:{attempt.AttemptNumber}",
-                    CheckNumber = 1,
-                    TakenAt = takenAt,
-                    Right = attempt.Answers.Count(answer => answer.IsRight),
-                    Of = attempt.Answers.Count,
-                    Results =
-                    [
-                        .. attempt.Answers.Select(answer => new CheckedConcept
-                        {
-                            ConceptId = answer.ConceptId,
-                            Title = names[answer.ConceptId],
-                            Right = answer.IsRight,
-                        }),
-                    ],
-                },
-            ]
-            : [];
 
     private Task<ClassManifest> ClassAsync(Child child, BoardType board, CancellationToken cancellationToken) =>
         content.ClassAsync(child.FamilyId, board, child.ClassLevel, cancellationToken);

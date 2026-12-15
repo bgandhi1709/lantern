@@ -137,6 +137,19 @@ describe('a call that cannot finish', () => {
     expect(hangingFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('stops the request at once when the caller cancels it, before the timeout', async () => {
+    hangingFetch.mockClear();
+    const cancel = new AbortController();
+    const call = failureOf(clientWith(hangingFetch).get('/v1/me', Me, cancel.signal));
+
+    await jest.advanceTimersByTimeAsync(0);
+    cancel.abort();
+
+    expect(await call).toBeInstanceOf(ApiError);
+    const [, init] = hangingFetch.mock.calls[0] as [string, RequestInit];
+    expect(init.signal?.aborted).toBe(true);
+  });
+
   it('throws ApiError network when the phone cannot reach the server', async () => {
     const fetchImpl = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
 

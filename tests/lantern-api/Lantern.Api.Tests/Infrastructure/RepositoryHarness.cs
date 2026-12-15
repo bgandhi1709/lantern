@@ -52,7 +52,7 @@ internal sealed class RepositoryHarness : IDisposable
         return new(new UnitOfWork<ChildEntity>(context), new UnitOfWork<FamilyEntity>(context), new BaseDataFilter<ChildEntity>(), new BaseDataFilter<FamilyEntity>(), mapper);
     }
 
-    public ProgressRepository ProgressRepository()
+    public PlanProgressRepository PlanProgressRepository()
     {
         var context = NewContext();
         var children = new BaseDataFilter<ChildEntity>();
@@ -67,7 +67,9 @@ internal sealed class RepositoryHarness : IDisposable
             new ChildDataFilter<PlanProgressEntity>(children),
             new ChildDataFilter<AttemptProgressEntity>(children),
             new ChildDataFilter<ConceptProgressEntity>(children),
-            new ChildDataFilter<CheckAnswerEntity>(children)
+            new ChildDataFilter<CheckAnswerEntity>(children),
+            children,
+            TimeProvider.System
         );
     }
 
