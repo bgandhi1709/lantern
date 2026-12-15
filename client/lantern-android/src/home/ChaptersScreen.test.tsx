@@ -54,7 +54,7 @@ async function answerChaptersWith(answer: (path: string) => unknown) {
   answerLikeTheApi(get, await registerFamilyOnThisPhone());
   const real = get.getMockImplementation();
   get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) =>
-    path.includes('/chapters?') && !path.includes('/attempts')
+    path.includes('/chapters?') && !path.includes('/progress/plan/')
       ? Promise.resolve(answer(path)).then((value) => schema.parse(value))
       : real?.(path, schema),
   );

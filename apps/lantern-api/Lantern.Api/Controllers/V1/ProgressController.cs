@@ -19,8 +19,14 @@ namespace Lantern.Api.Controllers.V1;
 public sealed class ProgressController(IServiceProvider services, IMapper mapper) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ProgressModel>> Get(Guid childId, string targetId, string kind, CancellationToken cancellationToken) =>
-        Ok(mapper.Map<ProgressModel>(await ServiceOf(kind).OfAsync(childId, targetId, cancellationToken)));
+    public async Task<ActionResult<ProgressModel>> Get(
+        Guid childId,
+        string targetId,
+        string kind,
+        [FromQuery] int? limit,
+        [FromQuery] string cursor,
+        CancellationToken cancellationToken
+    ) => Ok(mapper.Map<ProgressModel>(await ServiceOf(kind).OfAsync(childId, targetId, limit, cursor, cancellationToken)));
 
     [HttpPost]
     [RequestSizeLimit(1024)]

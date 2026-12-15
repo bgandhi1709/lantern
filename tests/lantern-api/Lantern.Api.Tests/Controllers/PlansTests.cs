@@ -270,7 +270,7 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
         var progress = await client.GetStringAsync(ProgressOf(child.ChildId));
 
-        AssertJson("""{ "started": false, "attemptNumber": null }""", progress);
+        AssertProgress(false, null, progress);
         Assert.Equal("not-started", await StateOfAsync(client, child.ChildId));
     }
 
@@ -284,8 +284,8 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         var response = await StartAsync(client, child.ChildId, planId);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        AssertJson("""{ "started": true, "attemptNumber": 1 }""", await response.Content.ReadAsStringAsync());
-        AssertJson("""{ "started": true, "attemptNumber": 1 }""", await client.GetStringAsync(ProgressOf(child.ChildId)));
+        AssertProgress(true, 1, await response.Content.ReadAsStringAsync());
+        AssertProgress(true, 1, await client.GetStringAsync(ProgressOf(child.ChildId)));
         var chapter = await ChapterAsync(client, child.ChildId);
         Assert.Equal(("planned", 1, 0), ((string)chapter["state"]!, (int)chapter["attemptCount"]!, (int)chapter["conceptsDone"]!));
     }
@@ -302,7 +302,7 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         foreach (var response in together.Append(again))
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            AssertJson("""{ "started": true, "attemptNumber": 1 }""", await response.Content.ReadAsStringAsync());
+            AssertProgress(true, 1, await response.Content.ReadAsStringAsync());
         }
 
         Assert.Equal(1, (int)(await ChapterAsync(client, child.ChildId))["attemptCount"]!);
@@ -320,7 +320,7 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         );
         Assert.True(added.IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.OK, (await StartAsync(client, first.ChildId)).StatusCode);
-        AssertJson("""{ "started": false, "attemptNumber": null }""", await client.GetStringAsync(ProgressOf(second)));
+        AssertProgress(false, null, await client.GetStringAsync(ProgressOf(second)));
 
         Assert.Equal(HttpStatusCode.OK, (await StartAsync(client, second)).StatusCode);
 
@@ -428,6 +428,13 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         var problem = (await response.Content.ReadFromJsonAsync<JsonNode>())!;
 
         return $"{problem["status"]}|{problem["title"]}|{problem["detail"]}|{problem["code"]}";
+    }
+
+    private static void AssertProgress(bool started, int? attemptNumber, string actual)
+    {
+        var progress = JsonNode.Parse(actual)!;
+
+        Assert.Equal((started, attemptNumber), ((bool)progress["started"]!, (int?)progress["attemptNumber"]));
     }
 
     private static void AssertJson(string expected, string actual) =>

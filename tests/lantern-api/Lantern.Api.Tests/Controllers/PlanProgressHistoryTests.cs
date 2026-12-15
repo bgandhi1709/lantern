@@ -10,7 +10,7 @@ using Lantern.Core.Models;
 namespace Lantern.Api.Tests.Controllers;
 
 [Collection(ApiCollection.Name)]
-public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
+public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture sql, CosmosFixture cosmos) : IDisposable
 {
     private const int LoadedClass = 8;
     private const int UnloadedClass = 9;
@@ -45,6 +45,7 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
         AssertJson(
             """
             {
+              "started": true, "attemptNumber": 2,
               "chapter": { "chapterId": "gegp102", "number": 2, "title": "Fractions", "subjectId": "mathematics", "subjectName": "Mathematics",
                            "state": "planned", "attemptCount": 2, "checkCount": 1, "conceptsDone": 1, "conceptCount": 3 },
               "items": [
@@ -225,7 +226,7 @@ public sealed class AttemptsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
     }
 
     private static Uri AttemptsOf((Guid FamilyId, Guid ChildId) child, string chapterId, string query = "") =>
-        new($"/v1/children/{child.ChildId}/chapters/{chapterId}/attempts{query}", UriKind.Relative);
+        new($"/v1/children/{child.ChildId}/progress/plan/{chapterId}{query}", UriKind.Relative);
 
     private static async Task<string> ProblemTextAsync(HttpResponseMessage response)
     {
