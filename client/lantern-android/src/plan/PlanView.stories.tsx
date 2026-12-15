@@ -20,6 +20,7 @@ const meta = {
     switchFailed: false,
     startStatus: 'not-started',
     onStart: fn(),
+    onContinue: fn(),
     onBack: fn(),
     onOpenConcept: fn(),
     onOpenSheet: fn(),

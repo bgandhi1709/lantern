@@ -178,13 +178,14 @@ describe('Plan', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('starts the Plan on Start, and says it has started', async () => {
+  it('starts the Plan on Start and opens its first Concept', async () => {
     post.mockResolvedValue({ started: true, attemptNumber: 1 });
     const { user } = await openPlan();
 
     await user.press(await screen.findByRole('button', { name: 'Start' }));
 
-    expect(await screen.findByText('Started')).toBeOnTheScreen();
+    await waitFor(() => expect(onOpenConcept).toHaveBeenCalledWith('zzbk101-c1'));
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeOnTheScreen();
     expect(post).toHaveBeenCalledWith(
       `/v1/children/${AARYA}/chapters/zzbk101/plan/progress`,
@@ -193,11 +194,14 @@ describe('Plan', () => {
     );
   });
 
-  it('shows a Plan already started as started, with no Start button', async () => {
-    await openPlan(undefined, { started: true, attemptNumber: 1 });
+  it('offers Continue on a Plan already started, which opens its first Concept', async () => {
+    const { user } = await openPlan(undefined, { started: true, attemptNumber: 1 });
 
-    expect(await screen.findByText('Started')).toBeOnTheScreen();
+    await user.press(await screen.findByRole('button', { name: 'Continue' }));
+
+    expect(onOpenConcept).toHaveBeenCalledWith('zzbk101-c1');
     expect(screen.queryByRole('button', { name: 'Start' })).not.toBeOnTheScreen();
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('ignores a second press and Back while Start runs', async () => {
@@ -223,7 +227,8 @@ describe('Plan', () => {
     expect(await screen.findByText('The Plan could not be started. Try again.')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Start' }));
 
-    expect(await screen.findByText('Started')).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeOnTheScreen();
+    expect(onOpenConcept).toHaveBeenCalledWith('zzbk101-c1');
   });
 
   it('still offers Start when what was done cannot be read, since Start is safe to repeat', async () => {

@@ -14,7 +14,11 @@ type Props = {
 
 export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props) {
   const plan = usePlan(childId, chapterId);
-  const { startStatus, start, isStarting } = usePlanStart(childId, chapterId);
+  const openFirstConcept = () => {
+    const first = plan.plan?.concepts[0];
+    if (first) onOpenConcept(first.conceptId);
+  };
+  const { startStatus, start, isStarting } = usePlanStart(childId, chapterId, openFirstConcept);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [switchFailed, setSwitchFailed] = useState(false);
   const switching = useRef(false);
@@ -45,6 +49,7 @@ export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props)
       onStart={tapped('start-plan', () => {
         if (plan.plan) start(plan.plan.planId);
       })}
+      onContinue={tapped('continue-plan', openFirstConcept)}
       onBack={() => {
         if (!isStarting()) onBack();
       }}

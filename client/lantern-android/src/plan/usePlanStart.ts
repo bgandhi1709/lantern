@@ -5,7 +5,7 @@ import { fetchPlanProgress, startPlan } from './planApi';
 
 export type StartStatus = 'unknown' | 'not-started' | 'starting' | 'failed' | 'started';
 
-export function usePlanStart(childId: string, chapterId: string) {
+export function usePlanStart(childId: string, chapterId: string, onStarted: () => void) {
   const [started, setStarted] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -24,7 +24,10 @@ export function usePlanStart(childId: string, chapterId: string) {
 
   const { submitting, failure, submit, isBusy } = useSubmit(
     (planId: string) => startPlan(childId, chapterId, planId),
-    () => setStarted(true),
+    () => {
+      setStarted(true);
+      onStarted();
+    },
   );
 
   const status = (): StartStatus => {

@@ -32,6 +32,7 @@ export const TAP_NAMES = [
   'open-plan',
   'open-concept',
   'start-plan',
+  'continue-plan',
   'next-concept',
   'open-settings',
   'change-appearance',

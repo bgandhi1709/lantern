@@ -22,6 +22,7 @@ type Props = {
   switchFailed: boolean;
   startStatus: StartStatus;
   onStart: () => void;
+  onContinue: () => void;
   onBack: () => void;
   onOpenConcept: (conceptId: string) => void;
   onOpenSheet: () => void;
@@ -62,7 +63,11 @@ export function PlanView(props: Props) {
         contentContainerClassName="px-4 pb-safe pt-1"
       />
       {props.status === 'ready' && plan && props.startStatus !== 'unknown' ? (
-        <StartFooter status={props.startStatus} onStart={props.onStart} />
+        <StartFooter
+          status={props.startStatus}
+          onStart={props.onStart}
+          onContinue={props.onContinue}
+        />
       ) : null}
       {activeChild ? (
         <ChildSheet

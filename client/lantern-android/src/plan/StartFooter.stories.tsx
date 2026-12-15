@@ -6,7 +6,7 @@ import { StartFooter } from './StartFooter';
 const meta = {
   title: 'Plan/StartFooter',
   component: StartFooter,
-  args: { status: 'not-started', onStart: fn() },
+  args: { status: 'not-started', onStart: fn(), onContinue: fn() },
 } satisfies Meta<typeof StartFooter>;
 
 export default meta;

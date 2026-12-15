@@ -306,7 +306,7 @@ export const en = {
     start: {
       action: 'Start',
       starting: 'Starting',
-      started: 'Started',
+      continue: 'Continue',
       failed: 'The Plan could not be started. Try again.',
     },
     lesson: {
