@@ -754,3 +754,7 @@ The founder tried Start on the phone: tapping it only changed the button, so a P
 ### D150. The phone splits a lesson step into short paragraphs (2026-12-15, issue #230)
 
 The founder found Step 1 one large block of text on the phone. The Plan content has no line breaks: a real Explain step is about 700 characters, 13 sentences, in one string. Splitting is presentation, so it belongs to the phone, not the API or the content: `readableText` breaks a step, and the summary before it, into paragraphs of two sentences, and shows a closing question to the child apart, under "Ask your child". A sentence ends at `.`, `!`, `?` or the Hindi danda followed by a space and a letter that is not lower-case Latin, so decimals and "e.g." stay whole. `ReadableParagraphs` draws it and has stories in English and Hindi.
+
+### D151. Every lesson step shows the Concept's video (2026-12-15, issue #230)
+
+The Plan has no picture per step (#238 holds the idea of using the book's own figures). Until then each step page shows the Concept's looping video above its text, as "Before you start" already did, so no step is text alone. The video is work in progress and only a reference; it is not matched to the step.

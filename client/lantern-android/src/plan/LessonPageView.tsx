@@ -18,6 +18,7 @@ export function LessonPageView({ concept, page, media }: Props) {
   if (page.kind === 'step') {
     return (
       <View className="gap-4">
+        {concept.hasVideo && media ? <ConceptVideo name={concept.name} media={media} /> : null}
         <View className="flex-row items-center gap-2.5">
           <View className="size-10 items-center justify-center rounded-control bg-tile">
             <Text className="lantern-chapter-meta">{page.number}</Text>
