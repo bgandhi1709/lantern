@@ -18,7 +18,7 @@ Work under `client/` (the Expo app) follows `docs/agents/app-workflow.md` instea
 | 8 | Doc sync | Root `README.md` (Status: one line per area, the whole file under 5,000 characters; detail goes in the ADRs, the decision log and the area READMEs), `docs/ideation/decision-log.md`, ADRs, any README or skill the change touches. | Docs match the code |
 | 9 | Review | User reviews on GitHub. Fix, reply as Claude, resolve the threads. | Resolved threads |
 | 10 | Retro | Ask the user to run `/retro` in the same session, before `/clear`; only the user can start it. Mechanical misses become checks, judgement calls go to `CODING_STANDARDS.md`. | Environment fixes |
-| 11 | Clean up | Once the PR exists, leave the machine as you found it (see below). | Nothing running, disk freed |
+| 11 | Clean up | Once the PR exists, leave the machine as you found it (see below). After the retro, `scripts/clean-branch-actions.sh` deletes the branch's finished workflow runs and its deployment records, keeping the latest commit's checks for the merge; after the merge, run it again with the branch name to take those too. | Nothing running, disk freed, Actions shows the branch's latest checks only |
 
 Skip `/to-spec` and `/to-tickets` at this scope. Use them only when the work spans several sessions.
 

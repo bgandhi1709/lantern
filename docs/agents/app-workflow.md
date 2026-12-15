@@ -25,7 +25,7 @@ A story with a screen or a flow works end to end when it is done: real data, rea
 | 8b | Code review | Run `/code-review origin/main` on the whole branch (Standards, Spec and Performance axes, in parallel subagents, the one skill that uses them; `CODING_STANDARDS.md` section 11 is strict) before asking the founder. Fix every hard violation and unrecorded spec deviation in the branch, amend a rule the code has outgrown with a decision-log entry, and list the judgement calls you left, with why, in the PR. | Review findings handled |
 | 9 | Review | The founder reviews on GitHub and on a device. Fix, reply as Claude, resolve the threads. | Resolved threads |
 | 10 | Retro | Ask the user to run `/retro` in the same session; only the user can start it. A rule a review caught becomes a lint rule or a test, not a sentence. Add it to the ESLint config first, `expo-app-standards` second. | Environment fixes |
-| 11 | Clean up | After the PR is created: `scripts/verify-env.sh down --deep`, and delete the scratch exports and screenshots (`docs/agents/workflow.md`, Clean slate). | Nothing running, disk freed |
+| 11 | Clean up | After the PR is created: `scripts/verify-env.sh down --deep`, and delete the scratch exports and screenshots (`docs/agents/workflow.md`, Clean slate). After the retro, `scripts/clean-branch-actions.sh` (`docs/agents/workflow.md` step 11). | Nothing running, disk freed, Actions shows the branch's latest checks only |
 
 ## Rules of this cycle
 
