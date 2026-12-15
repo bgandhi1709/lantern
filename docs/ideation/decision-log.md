@@ -750,3 +750,7 @@ Open for #233: a Plan id is `plan:{chapterId}`, one per Chapter, and `PlanProgre
 ### D149. Start begins the Plan at Concept 1 (2026-12-15, issue #230)
 
 The founder tried Start on the phone: tapping it only changed the button, so a Parent would not know what happened and would still have to tap Concept 1. Start now starts the Plan and opens Concept 1's first page; the lesson's Next concept button already walks on to the last Concept. On a started Plan the footer offers Continue in place of the "Started" line, which opens Concept 1 until #231 records which Concepts are taught and sends Continue to the first untaught one. A check per Concept at the end of each Concept is planned and not built.
+
+### D150. The phone splits a lesson step into short paragraphs (2026-12-15, issue #230)
+
+The founder found Step 1 one large block of text on the phone. The Plan content has no line breaks: a real Explain step is about 700 characters, 13 sentences, in one string. Splitting is presentation, so it belongs to the phone, not the API or the content: `readableText` breaks a step, and the summary before it, into paragraphs of two sentences, and shows a closing question to the child apart, under "Ask your child". A sentence ends at `.`, `!`, `?` or the Hindi danda followed by a space and a letter that is not lower-case Latin, so decimals and "e.g." stay whole. `ReadableParagraphs` draws it and has stories in English and Hindi.
