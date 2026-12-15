@@ -6,39 +6,42 @@ using Lantern.Core.Service;
 
 namespace Lantern.Base.Services;
 
-internal sealed class PlanProgressService(ISubjectService subjects, IServiceBase<Child> children, IPlanProgressRepository progress, IPageCalculator pages)
-    : IProgressService
+internal sealed class PlanProgressService(ISubjectService subjects, IPlanProgressRepository progress, IPageCalculator pages) : IProgressService<PlanProgress>
 {
-    public async Task<Progress> OfAsync(Guid childId, string chapterId, int? limit, string cursor, CancellationToken cancellationToken)
+    public async Task<PlanProgress> OfAsync(Guid childId, string targetId, int? limit, string cursor, CancellationToken cancellationToken)
     {
-        var plan = await subjects.PlanAsync(childId, chapterId, cancellationToken);
-        var child = await children.SingleAsync(childId, cancellationToken);
-        var attempts = await progress.AttemptsAsync(child.FamilyId, childId, [plan.ChapterId], cancellationToken);
-        var open = await progress.OpenAsync(child.FamilyId, childId, plan.ChapterId, cancellationToken) as PlanProgress;
-        var page = pages.Slice(History(attempts, plan.Concepts), limit, cursor);
+        var childPlan = await subjects.ChildPlanAsync(childId, targetId, cancellationToken);
 
-        return new PlanProgress
-        {
-            AttemptNumber = open?.AttemptNumber,
-            Chapter = new ChapterHeader(plan.Place, attempts.Count == 0 ? null : new ChapterProgress(attempts, plan.Concepts.Count)),
-            Items = page.Items,
-            NextCursor = page.NextCursor,
-        };
+        return await ProgressOfAsync(childPlan, limit, cursor, cancellationToken);
     }
 
-    public async Task<Progress> StartAsync(Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
+    public async Task<PlanProgress> StartAsync(Guid childId, string targetId, string contentId, CancellationToken cancellationToken)
     {
-        var plan = await subjects.PlanAsync(childId, chapterId, cancellationToken);
-        if (plan.PlanId != planId)
+        var childPlan = await subjects.ChildPlanAsync(childId, targetId, cancellationToken);
+        var plan = childPlan.Plan;
+        if (plan.PlanId != contentId)
         {
             throw new LanternException(LanternErrorCode.PlanNotFound);
         }
 
-        var child = await children.SingleAsync(childId, cancellationToken);
+        await progress.StartAsync(childPlan.Child.FamilyId, childId, plan.ChapterId, plan.PlanId, cancellationToken);
 
-        await progress.StartAsync(child.FamilyId, childId, plan.ChapterId, plan.PlanId, cancellationToken);
+        return await ProgressOfAsync(childPlan, null, null, cancellationToken);
+    }
 
-        return await OfAsync(childId, chapterId, null, null, cancellationToken);
+    private async Task<PlanProgress> ProgressOfAsync(ChildPlan childPlan, int? limit, string cursor, CancellationToken cancellationToken)
+    {
+        var (child, plan) = (childPlan.Child, childPlan.Plan);
+        var attempts = await progress.AttemptsAsync(child.FamilyId, child.ChildId, [plan.ChapterId], cancellationToken);
+        var page = pages.Slice(History(attempts, plan.Concepts), limit, cursor);
+
+        return new PlanProgress
+        {
+            AttemptNumber = attempts.LastOrDefault(attempt => attempt.Open)?.AttemptNumber,
+            Chapter = new ChapterHeader(plan.Place, attempts.Count == 0 ? null : new ChapterProgress(attempts, plan.Concepts.Count)),
+            Items = page.Items,
+            NextCursor = page.NextCursor,
+        };
     }
 
     private static IReadOnlyList<Attempt> History(IReadOnlyList<AttemptProgress> attempts, IReadOnlyList<ChapterPlan.PlanConcept> concepts)

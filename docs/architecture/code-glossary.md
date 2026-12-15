@@ -92,7 +92,7 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
   and reads the class document of that Board and Class through `IContentRepository` (D138). One document serves the Child's
   Subjects, a Subject's Chapters and the place of a Chapter in its Subject, so the three share one guard and one service. It also
   reads the Chapters' progress (`IPlanProgressRepository`) for the Chapters list.
-- A service over progress rows has no `ServiceBase` either: `PlanProgressService` (a keyed `IProgressService`, key `plan`) tracks the progress of a Plan only, Attempts and history included, and is served by `PlansController`; it writes the Plan cycle through
+- A service over progress rows has no `ServiceBase` either: `PlanProgressService` (an `IProgressService<PlanProgress>`, keyed by `ProgressKind.Plan`) tracks the progress of a Plan only, Attempts and history included, and is served by `PlansController`; it writes the Plan cycle through
   `IPlanProgressRepository`. It asks `ISubjectService` for the Child's Plan, so the Child, Class and Plan guards live in one place.
 
 **Interactor** (`I{UseCase}Interactor` / `{UseCase}Interactor`, `Lantern.Base/Interactors/`)
@@ -253,7 +253,7 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Ledger** (`ActionLedger`): the `ActionLedger` and `ActionDone` tables. A subscriber that finished adds its own `ActionDone` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
 
-**Progress repository** (`IProgressRepository` is generic over a target; `PlanProgressRepository` is the Plan's, no base class): a Child's Attempts at a set of Chapters, read as one EF Core projection over the progress tables (ADR-0021). Purpose-built, like `ActionLedger`. Progress rows carry no Family id, so they go through `ChildDataFilter<TEntity>`, which joins `Child`; `Plan` rows are shared by every Family.
+**Progress repository** (`IProgressRepository<TProgress>` is generic over the kind of progress, with a target id, the entity the progress is bound to, and a content id, what is being worked through: for a Plan the Chapter and the Plan. `PlanProgressRepository` is the Plan's, no base class): a Child's Attempts at a set of Chapters, read as one EF Core projection over the progress tables (ADR-0021). Purpose-built, like `ActionLedger`. Progress rows carry no Family id, so they go through `ChildDataFilter<TEntity>`, which joins `Child`; `Plan` rows are shared by every Family.
 
 **Profile** (`RepositoryProfile`): the one Mapster `IRegister` for service model ⇄ entity. Only what is not by name goes
 here (the Board, stored as text).

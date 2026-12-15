@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { api } from '../shared/api';
+import { chapterPath, planProgressPath } from '../shared/api/paths';
 import type { MediaSource } from '../shared/api';
 
 const RecallQuestion = z.object({
@@ -42,22 +43,16 @@ export type ChapterPlan = z.infer<typeof PlanResponse>;
 export type PlanConcept = z.infer<typeof ConceptResponse>;
 export type ConceptMedia = { poster: MediaSource; video: MediaSource };
 
-const chapterPath = (childId: string, chapterId: string) =>
-  `/v1/children/${childId}/chapters/${encodeURIComponent(chapterId)}`;
-
 export function fetchPlan(childId: string, chapterId: string) {
   return api.get(`${chapterPath(childId, chapterId)}/plan`, PlanResponse);
 }
 
-const progressPath = (childId: string, chapterId: string) =>
-  `${chapterPath(childId, chapterId)}/plan/progress`;
-
-export function fetchPlanProgress(childId: string, chapterId: string) {
-  return api.get(progressPath(childId, chapterId), ProgressResponse);
+export function fetchPlanProgress(childId: string, chapterId: string, cancel?: AbortSignal) {
+  return api.get(`${planProgressPath(childId, chapterId)}?limit=1`, ProgressResponse, cancel);
 }
 
 export function startPlan(childId: string, chapterId: string, planId: string) {
-  return api.post(progressPath(childId, chapterId), ProgressResponse, { planId });
+  return api.post(planProgressPath(childId, chapterId), ProgressResponse, { planId });
 }
 
 export async function conceptMedia(

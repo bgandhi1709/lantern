@@ -23,7 +23,7 @@ public static class BaseModule
         services.TryAddScoped<IFamilyService, FamilyService>();
         services.TryAddScoped<IChildService, ChildService>();
         services.TryAddScoped<ISubjectService, SubjectService>();
-        services.TryAddKeyedScoped<IProgressService, PlanProgressService>(ProgressKind.Plan);
+        services.TryAddKeyedScoped<IProgressService<PlanProgress>, PlanProgressService>(ProgressKind.Plan);
         services.TryAddScoped<IOneTimeCodeService, OneTimeCodeService>();
         services.TryAddScoped<IEraseFamilyInteractor, EraseFamilyInteractor>();
 

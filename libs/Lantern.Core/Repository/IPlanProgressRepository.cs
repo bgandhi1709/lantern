@@ -2,7 +2,7 @@ using Lantern.Core.Models;
 
 namespace Lantern.Core.Repository;
 
-public interface IPlanProgressRepository : IProgressRepository
+public interface IPlanProgressRepository : IProgressRepository<PlanProgress>
 {
     Task<IReadOnlyList<AttemptProgress>> AttemptsAsync(
         Guid familyId,

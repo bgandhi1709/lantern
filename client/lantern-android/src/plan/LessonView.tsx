@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { ConceptVideo } from './ConceptVideo';
 import { LessonFooter } from './LessonFooter';
 import { LessonHeader } from './LessonHeader';
 import type { LessonPage } from './lessonPages';
@@ -27,6 +29,12 @@ type Props = {
 export function LessonView(props: Props) {
   const { concept, pages, page } = props;
   const current = pages[page];
+  const scroll = useRef<ScrollView>(null);
+  const conceptId = concept?.conceptId;
+
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [conceptId, page]);
 
   if (props.status !== 'ready' || !concept || !current) {
     return (
@@ -46,12 +54,18 @@ export function LessonView(props: Props) {
         pageTotal={pages.length}
         onClose={props.onClose}
       />
-      <ScrollView
-        key={`${concept.conceptId}/${page}`}
-        testID="lesson-page"
-        contentContainerClassName="px-5 py-6"
-      >
-        <LessonPageView concept={concept} page={current} media={props.media} />
+      <ScrollView ref={scroll} testID="lesson-page" contentContainerClassName="px-5 py-6">
+        {concept.hasVideo && props.media ? (
+          <View className={current.kind === 'recall' ? 'hidden' : 'mb-5'}>
+            <ConceptVideo
+              key={concept.conceptId}
+              name={concept.name}
+              media={props.media}
+              paused={current.kind === 'recall'}
+            />
+          </View>
+        ) : null}
+        <LessonPageView concept={concept} page={current} />
       </ScrollView>
       <LessonFooter
         firstPage={page === 0}

@@ -56,7 +56,9 @@ change: the repositories keep their names and contracts and now read and write S
   database sees no connection soon after the last request and can pause after `autoPauseDelayMinutes`.
 - **Wake from pause is retried by the migrator only.** A paused database takes longer than one connection allows (over 14 s
   on UAT). Before it applies anything, the migrator retries its first login, with a 60 s connection timeout, up to eight
-  times 10 s apart, and prints how long the wake took. The apps have no retry policy; the pilot must show whether a Child's
+  times 10 s apart, and prints how long the wake took. It retries only while the database is waking (SQL error 40613,
+  not currently available, or a connection timeout); any other error, such as a failed login, fails at once. It prints the
+  error number, never the message, because the message names the server. The apps have no retry policy; the pilot must show whether a Child's
   first request after an idle spell needs one.
 - **Licences.** `Microsoft.Data.SqlClient.SNI.runtime` and `Microsoft.Identity.Client.NativeInterop` come with SqlClient
   under Microsoft's distributable licence, which was accepted. `System.Security.Cryptography.Pkcs` is pinned to 10.0.13,

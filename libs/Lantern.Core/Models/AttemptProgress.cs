@@ -8,6 +8,8 @@ public sealed class AttemptProgress
 
     public int AttemptNumber { get; set; }
 
+    public bool Open { get; set; }
+
     public DateTimeOffset StartedAt { get; set; }
 
     public DateTimeOffset? CheckedAt { get; set; }

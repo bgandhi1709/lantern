@@ -37,10 +37,18 @@ export function createApiClient({
   getIdToken,
   fetchImpl = fetch,
 }: ApiClientOptions) {
-  async function send(method: Method, path: string, body?: unknown, headers: ExtraHeaders = {}) {
+  async function send(
+    method: Method,
+    path: string,
+    body?: unknown,
+    headers: ExtraHeaders = {},
+    cancel?: AbortSignal,
+  ) {
     const token = await getIdToken?.();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const abort = () => controller.abort();
+    cancel?.addEventListener('abort', abort);
     try {
       return await fetchImpl(`${baseUrl}${path}`, {
         method,
@@ -58,6 +66,7 @@ export function createApiClient({
       throw new ApiError(timedOut ? 'timeout' : 'network', null);
     } finally {
       clearTimeout(timer);
+      cancel?.removeEventListener('abort', abort);
     }
   }
 
@@ -67,8 +76,9 @@ export function createApiClient({
     schema: z.ZodType<T>,
     body?: unknown,
     headers?: ExtraHeaders,
+    cancel?: AbortSignal,
   ) {
-    const response = await send(method, path, body, headers);
+    const response = await send(method, path, body, headers, cancel);
     if (!response.ok) throw await failureOf(response);
     const payload = response.status === 204 ? undefined : await readJson(response);
     const parsed = schema.safeParse(payload);
@@ -86,7 +96,8 @@ export function createApiClient({
 
   return {
     source,
-    get: <T>(path: string, schema: z.ZodType<T>) => request('GET', path, schema),
+    get: <T>(path: string, schema: z.ZodType<T>, cancel?: AbortSignal) =>
+      request('GET', path, schema, undefined, undefined, cancel),
     post: <T>(path: string, schema: z.ZodType<T>, body: unknown) =>
       request('POST', path, schema, body),
     put: <T>(path: string, schema: z.ZodType<T>, body: unknown) =>

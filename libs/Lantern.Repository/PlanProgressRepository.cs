@@ -33,8 +33,8 @@ internal sealed class PlanProgressRepository(
         CancellationToken cancellationToken
     )
     {
-        var started = planFilter.Implicit(planProgress.EmptyQueryable, children.EmptyQueryable, familyId);
-        var attempts = attemptFilter.Implicit(attemptProgress.EmptyQueryable, children.EmptyQueryable, familyId);
+        var started = StartedPlans(familyId);
+        var attempts = Attempts(familyId);
         var concepts = conceptFilter.Implicit(conceptProgress.EmptyQueryable, children.EmptyQueryable, familyId);
         var answers = answerFilter.Implicit(checkAnswers.EmptyQueryable, children.EmptyQueryable, familyId);
 
@@ -49,6 +49,7 @@ internal sealed class PlanProgressRepository(
                 ChapterId = plan.ChapterId,
                 PlanId = attempt.PlanId,
                 AttemptNumber = attempt.AttemptNumber,
+                Open = progress.ClosedAt == null,
                 StartedAt = attempt.StartedAt,
                 CheckedAt = attempt.CheckedAt,
                 ConceptsTaught = concepts.Count(concept =>
@@ -68,15 +69,15 @@ internal sealed class PlanProgressRepository(
         return await query.ToListAsync(cancellationToken);
     }
 
-    public async Task<Progress> OpenAsync(Guid familyId, Guid childId, string chapterId, CancellationToken cancellationToken)
+    public async Task<PlanProgress> OpenAsync(Guid familyId, Guid childId, string targetId, CancellationToken cancellationToken)
     {
-        var started = planFilter.Implicit(planProgress.EmptyQueryable, children.EmptyQueryable, familyId);
-        var attempts = attemptFilter.Implicit(attemptProgress.EmptyQueryable, children.EmptyQueryable, familyId);
+        var started = StartedPlans(familyId);
+        var attempts = Attempts(familyId);
 
         var query =
             from progress in started
             join plan in plans.EmptyQueryable on progress.PlanId equals plan.PlanId
-            where progress.ChildId == childId && progress.ClosedAt == null && plan.ChapterId == chapterId
+            where progress.ChildId == childId && progress.ClosedAt == null && plan.ChapterId == targetId
             select new PlanProgress
             {
                 AttemptNumber = attempts
@@ -87,21 +88,26 @@ internal sealed class PlanProgressRepository(
         return await query.SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<Progress> StartAsync(Guid familyId, Guid childId, string chapterId, string planId, CancellationToken cancellationToken)
+    public async Task<PlanProgress> StartAsync(Guid familyId, Guid childId, string targetId, string contentId, CancellationToken cancellationToken)
     {
-        Progress open = null;
+        PlanProgress open = null;
 
         await children.TransactionAsync(
             async () =>
             {
                 await LockActiveChildAsync(familyId, childId, cancellationToken);
-                open = await OpenAsync(familyId, childId, chapterId, cancellationToken) ?? await AddPlanAsync(childId, chapterId, planId, cancellationToken);
+                open = await OpenAsync(familyId, childId, targetId, cancellationToken) ?? await AddPlanAsync(childId, targetId, contentId, cancellationToken);
             },
             cancellationToken
         );
 
         return open;
     }
+
+    private IQueryable<PlanProgressEntity> StartedPlans(Guid familyId) => planFilter.Implicit(planProgress.EmptyQueryable, children.EmptyQueryable, familyId);
+
+    private IQueryable<AttemptProgressEntity> Attempts(Guid familyId) =>
+        attemptFilter.Implicit(attemptProgress.EmptyQueryable, children.EmptyQueryable, familyId);
 
     private async Task LockActiveChildAsync(Guid familyId, Guid childId, CancellationToken cancellationToken)
     {

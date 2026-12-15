@@ -24,7 +24,7 @@ async function openPlan(answerPlan?: () => unknown, progress?: unknown) {
   if (progress) {
     const real = get.getMockImplementation();
     get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) => {
-      if (!path.endsWith('/plan/progress')) return real?.(path, schema);
+      if (!path.endsWith('/plan/progress?limit=1')) return real?.(path, schema);
       return progress instanceof Error ? Promise.reject(progress) : Promise.resolve(progress);
     });
   }

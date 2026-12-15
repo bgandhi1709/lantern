@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { api } from '../shared/api';
+import { planProgressPath } from '../shared/api/paths';
 import { CHAPTER_STATES } from './chaptersApi';
 
 export const ATTEMPTS_PAGE_SIZE = 10;
@@ -47,7 +48,9 @@ export type ChapterHeader = z.infer<typeof ChapterHistory>['chapter'];
 export async function fetchAttemptsPage(childId: string, chapterId: string, cursor: string | null) {
   const params = [`limit=${ATTEMPTS_PAGE_SIZE}`];
   if (cursor !== null) params.push(`cursor=${encodeURIComponent(cursor)}`);
-  const path = `/v1/children/${childId}/chapters/${encodeURIComponent(chapterId)}/plan/progress`;
-  const page = await api.get(`${path}?${params.join('&')}`, ChapterHistory);
+  const page = await api.get(
+    `${planProgressPath(childId, chapterId)}?${params.join('&')}`,
+    ChapterHistory,
+  );
   return { items: page.items, nextCursor: page.nextCursor, meta: page.chapter };
 }

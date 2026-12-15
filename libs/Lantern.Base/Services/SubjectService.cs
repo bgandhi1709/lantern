@@ -56,14 +56,17 @@ internal sealed class SubjectService(
         return new SubjectChapters(pages.Slice(matching, limit, cursor), new SubjectProgress(entries));
     }
 
-    public async Task<ChapterPlan> PlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
+    public async Task<ChapterPlan> PlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken) =>
+        (await ChildPlanAsync(childId, chapterId, cancellationToken)).Plan;
+
+    public async Task<ChildPlan> ChildPlanAsync(Guid childId, string chapterId, CancellationToken cancellationToken)
     {
         var child = await ActiveChildAsync(childId, cancellationToken);
         var board = await BoardAsync(child, cancellationToken);
         var place = (await ClassAsync(child, board, cancellationToken)).PlaceOf(chapterId) ?? throw new LanternException(LanternErrorCode.ChapterNotFound);
         var concepts = await content.PlanAsync(child.FamilyId, board, child.ClassLevel, place.Chapter.ChapterId, cancellationToken);
 
-        return new ChapterPlan(board, place, layout.PlanDocumentId(place.Chapter.ChapterId), child.ClassLevel, concepts);
+        return new ChildPlan(child, new ChapterPlan(board, place, layout.PlanDocumentId(place.Chapter.ChapterId), child.ClassLevel, concepts));
     }
 
     public async Task<MediaFile> ConceptMediaAsync(Guid childId, string chapterId, string conceptId, ConceptMedia media, CancellationToken cancellationToken)

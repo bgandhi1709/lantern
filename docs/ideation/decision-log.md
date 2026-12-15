@@ -758,3 +758,29 @@ The founder found Step 1 one large block of text on the phone. The Plan content 
 ### D151. Every lesson step shows the Concept's video (2026-12-15, issue #230)
 
 The Plan has no picture per step (#238 holds the idea of using the book's own figures). Until then each step page shows the Concept's looping video above its text, as "Before you start" already did, so no step is text alone. The video is work in progress and only a reference; it is not matched to the step.
+
+### D152. Test on the founder's phone against UAT; one commit and one push per release (2026-12-15, issue #230)
+
+The founder now has a real phone (a 32-bit Redmi 8A, debug build through local Metro), which gives more realistic results than an emulator. It is the default place to verify, talking straight to UAT; the emulator and the local Docker stack run only when the founder asks, for when several people work on Lantern. A flow run on that phone never clears app state, signs out, registers, or adds or deletes a Child or the Family, because they are the founder's own. Work stays uncommitted until the founder says to release: then one commit and one push, because every push runs the workflows and redeploys UAT, and pushing after each fix wasted both. `docs/agents/workflow.md` and `docs/agents/app-workflow.md` carry the rule.
+
+### D153. Performance is a strict standard and a third review axis (2026-12-15, issue #230)
+
+The founder made code smells, dead and repeated code, redundant API calls, leaks, re-rendering and UI bottlenecks, and blocked navigation hard rules (`CODING_STANDARDS.md` section 11) and a third axis of `/code-review`, beside Standards and Spec. The first review under it, on PR #236, found and fixed:
+
+- Every page turn of a Concept re-created the video player, because each page was keyed by its number; the page now stays mounted and scrolls to the top, so one player plays through a Concept (a test counts the players).
+- Start read the Plan and the Child twice in one request; it now builds its answer from what it already read.
+- The Plan screen asked for a page of history to learn one flag; it asks for one row.
+- The migrator retried every SQL error, a failed login included, and printed the error's message, which names the UAT server, into the deploy log (D61). It retries only while the database wakes (error 40613 or a timeout) and prints the error number alone; if it never wakes, it fails with the number alone too, because the 40613 message names the server.
+- `ProgressKind` is an enum; `IProgressService<TProgress>` and `IProgressRepository<TProgress>` are typed by their progress, so nothing casts; the parameters are `targetId` and `contentId` everywhere; the API paths are built once in `src/shared/api/paths.ts`; the history API file is `chapterHistoryApi.ts`.
+
+The Performance reviewer then found more, also fixed:
+
+- The Child was read twice per progress request (once to guard the Plan, once for its Family). `ISubjectService.ChildPlanAsync` returns the Child with the Plan, so it is read once.
+- Every progress read ran two SQL queries (history, then the open Attempt). Each Attempt now carries whether its Plan is open, so one query answers both.
+- The video player was still re-created on Back from the Recall page. It now sits above the page in `LessonView`, hidden and paused on Recall, so one player lasts the whole Concept.
+- The progress read was not cancelled when the Plan screen closed. The API client takes a cancel signal, and the read is aborted on unmount.
+- The page list of a Concept is memoised.
+
+Left as they are, with the reason: the Plan screen still asks the API whether the Plan is started, because the Plan screen can be reached without a Chapter row (#231 redraws Chapter progress and may carry it); Start still answers with the Plan's progress, because a write returns what the screen shows next. Older code outside this PR has the same faults, not fixed here: `usePlan` prefetches every Concept's video and `useConceptMedia` asks for the same sources again, `usePlan` reads the Family on every Plan screen, and `useSubmit` cannot cancel its request.
+
+Two small behaviours of #230 that were not written down: Back on the Plan screen waits while Start is in flight (bounded by the API timeout, so it cannot trap the Parent), and the taps `start-plan` and `continue-plan` are counted in analytics.

@@ -1,13 +1,14 @@
 import { useEventListener } from 'expo';
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { useEffect } from 'react';
 
 import type { MediaSource } from '../shared/api';
 
 const VIDEO_FRAME = { width: '100%', height: '100%' } as const;
 
-type Props = { source: MediaSource; onFailed: () => void };
+type Props = { source: MediaSource; paused: boolean; onFailed: () => void };
 
-export function ConceptVideoPlayer({ source, onFailed }: Props) {
+export function ConceptVideoPlayer({ source, paused, onFailed }: Props) {
   const player = useVideoPlayer(
     { uri: source.uri, headers: source.headers, useCaching: true },
     (created) => {
@@ -16,6 +17,10 @@ export function ConceptVideoPlayer({ source, onFailed }: Props) {
       created.play();
     },
   );
+  useEffect(() => {
+    if (paused) player.pause();
+    else player.play();
+  }, [player, paused]);
   useEventListener(player, 'statusChange', ({ status }) => {
     if (status === 'error') onFailed();
   });

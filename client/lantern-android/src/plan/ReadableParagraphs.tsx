@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 
 import { useStrings } from '../shared/i18n';
@@ -8,7 +9,7 @@ type Props = { text: string };
 
 export function ReadableParagraphs({ text }: Props) {
   const strings = useStrings().plan.lesson;
-  const { paragraphs, question } = readableText(text);
+  const { paragraphs, question } = useMemo(() => readableText(text), [text]);
 
   return (
     <View className="gap-3">

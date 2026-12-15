@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { lessonPages } from './lessonPages';
 import { useConceptMedia } from './useConceptMedia';
@@ -14,7 +14,7 @@ export function useLesson(childId: string, chapterId: string, firstConceptId: st
   const index = concepts.findIndex((concept) => concept.conceptId === place.conceptId);
   const concept = index >= 0 ? concepts[index] : null;
   const nextConcept = index >= 0 ? (concepts[index + 1] ?? null) : null;
-  const pages = concept ? lessonPages(concept) : [];
+  const pages = useMemo(() => (concept ? lessonPages(concept) : []), [concept]);
   const media = useConceptMedia(childId, chapterId, concept);
 
   return {

@@ -1,14 +1,15 @@
 ---
 name: code-review
-description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
+description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along three axes: Standards (does the code follow this repo's documented coding standards?), Spec (does the code match what the originating issue/spec asked for?) and Performance (redundant API calls, leaks, re-renders, UI bottlenecks, blocked navigation). Runs the reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
 ---
 
-Two-axis review of the diff between `HEAD` and a fixed point the user supplies:
+Three-axis review of the diff between `HEAD` and a fixed point the user supplies:
 
 - **Standards**: does the code conform to this repo's documented coding standards?
 - **Spec**: does the code faithfully implement the originating issue / spec?
+- **Performance**: does the code waste calls, memory, renders or the Parent's time on the reference phone?
 
-Both axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings.
+All three axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings.
 
 The issue tracker should have been provided to you. If `docs/agents/issue-tracker.md` is missing, tell the user to run `/setup-matt-pocock-skills`.
 
@@ -55,7 +56,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
-### 4. Spawn both sub-agents in parallel
+### 4. Spawn the three sub-agents in parallel
 
 **Standards sub-agent prompt** should include:
 
@@ -71,17 +72,24 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
+**Performance sub-agent prompt** should include:
+
+- The diff command and commit list.
+- `CODING_STANDARDS.md`, section "11. Performance and resource use (strict)", and the reference device: a 32-bit Redmi 8A talking to UAT.
+- The brief: "Trace what the changed code does at run time, not only how it reads. Report every: (a) API call a screen makes that it does not need, that asks for more than it reads, or that repeats a read in the same flow; a server request that loads the same entity twice or queries per row; (b) leak: an effect, listener, timer, subscription or request not cleaned up, state set after unmount, a native resource (video or audio player) re-created by a re-render, page turn or changing `key`, an undisposed `IDisposable`; (c) needless re-render or remount, slow work during render, a long list without `FlatList`; (d) a way the Parent can be trapped: Back, close or system back blocked without a bound, a navigation waiting on an unbounded promise, a state with no way out. Each finding is a hard violation of section 11 unless you can show it costs nothing on the reference phone. Give file:line and the run-time path that shows it. Under 400 words."
+
 ### 5. Aggregate
 
-Present the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+Present the three reports under `## Standards`, `## Spec` and `## Performance` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the axes are deliberately separate (see _Why separate axes_). Verify each Performance finding in the code before reporting it, and say which ones you confirmed.
 
 End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
-## Why two axes
+## Why separate axes
 
 A change can pass one axis and fail the other:
 
 - Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
 - Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
+- Code that is correct and tidy but re-creates a video player on every page turn, or makes a second request for data it already has → **Standards and Spec pass, Performance fail.**
 
 Reporting them separately stops one axis from masking the other.

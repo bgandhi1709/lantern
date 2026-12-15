@@ -1,5 +1,5 @@
 import { usePagedList } from '../shared/paging/usePagedList';
-import { fetchAttemptsPage } from './attemptsApi';
+import { fetchAttemptsPage } from './chapterHistoryApi';
 
 export function useChapterHistory(childId: string, chapterId: string) {
   return usePagedList({

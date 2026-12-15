@@ -9,17 +9,15 @@ export function usePlanStart(childId: string, chapterId: string, onStarted: () =
   const [started, setStarted] = useState<boolean | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    fetchPlanProgress(childId, chapterId)
+    const request = new AbortController();
+    fetchPlanProgress(childId, chapterId, request.signal)
       .then((progress) => {
-        if (!cancelled) setStarted(progress.started);
+        if (!request.signal.aborted) setStarted(progress.started);
       })
       .catch(() => {
-        if (!cancelled) setStarted(false);
+        if (!request.signal.aborted) setStarted(false);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => request.abort();
   }, [childId, chapterId]);
 
   const { submitting, failure, submit, isBusy } = useSubmit(

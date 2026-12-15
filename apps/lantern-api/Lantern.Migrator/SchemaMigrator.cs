@@ -14,7 +14,15 @@ public static class SchemaMigrator
 
     private const string AzureFolder = ".Azure.";
 
-    public static TimeSpan WakeDatabase(string connectionString, int attempts = 8, TimeSpan? pause = null)
+    private const int WakeAttempts = 8;
+
+    private const int DatabaseNotCurrentlyAvailable = 40613;
+
+    private const int ConnectionTimedOut = -2;
+
+    private static readonly TimeSpan WakePause = TimeSpan.FromSeconds(10);
+
+    public static TimeSpan WakeDatabase(string connectionString)
     {
         var started = Stopwatch.GetTimestamp();
         for (var attempt = 1; ; attempt++)
@@ -25,13 +33,19 @@ public static class SchemaMigrator
                 connection.Open();
                 return Stopwatch.GetElapsedTime(started);
             }
-            catch (SqlException exception) when (attempt < attempts)
+            catch (SqlException exception) when (attempt < WakeAttempts && IsWaking(exception))
             {
-                Console.WriteLine($"Database not awake yet (attempt {attempt} of {attempts}): {exception.Message}");
-                Thread.Sleep(pause ?? TimeSpan.FromSeconds(10));
+                Console.WriteLine($"Database not awake yet (attempt {attempt} of {WakeAttempts}, SQL error {exception.Number})");
+                Thread.Sleep(WakePause);
+            }
+            catch (SqlException exception) when (IsWaking(exception))
+            {
+                throw new InvalidOperationException($"Database did not wake after {WakeAttempts} attempts (SQL error {exception.Number}).");
             }
         }
     }
+
+    private static bool IsWaking(SqlException exception) => exception.Number is DatabaseNotCurrentlyAvailable or ConnectionTimedOut;
 
     public static void Apply(string connectionString, bool logToConsole = false)
     {

@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { useStrings } from '../shared/i18n';
 import { shortDate } from '../shared/format/shortDate';
-import type { Check } from './attemptsApi';
+import type { Check } from './chapterHistoryApi';
 
 const STRONG_MARK = 0.8;
 

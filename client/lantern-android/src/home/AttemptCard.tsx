@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { shortDate } from '../shared/format/shortDate';
 import { useStrings } from '../shared/i18n';
-import type { Attempt } from './attemptsApi';
+import type { Attempt } from './chapterHistoryApi';
 import { CheckRow } from './CheckRow';
 import type { ChapterState } from './chaptersApi';
 

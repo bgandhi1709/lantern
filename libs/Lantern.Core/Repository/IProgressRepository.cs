@@ -2,9 +2,10 @@ using Lantern.Core.Models;
 
 namespace Lantern.Core.Repository;
 
-public interface IProgressRepository
+public interface IProgressRepository<TProgress>
+    where TProgress : Progress
 {
-    Task<Progress> OpenAsync(Guid familyId, Guid childId, string targetId, CancellationToken cancellationToken);
+    Task<TProgress> OpenAsync(Guid familyId, Guid childId, string targetId, CancellationToken cancellationToken);
 
-    Task<Progress> StartAsync(Guid familyId, Guid childId, string targetId, string contentId, CancellationToken cancellationToken);
+    Task<TProgress> StartAsync(Guid familyId, Guid childId, string targetId, string contentId, CancellationToken cancellationToken);
 }
