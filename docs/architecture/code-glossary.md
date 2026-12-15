@@ -254,7 +254,7 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 
 **Ledger** (`ActionLedger`): the `ActionLedger` and `ActionDone` tables. A subscriber that finished adds its own `ActionDone` row, so markers never race; `ConfirmedAt` is set with `LastSentAt` when the broker confirms a publish. Belongs to no Family, so it uses no filter.
 
-**Progress repository** (`ProgressRepository`, no base class): a Child's Attempts at a set of Chapters, read as one EF Core projection over the progress tables (ADR-0021). Purpose-built, like `ActionLedger`. Progress rows carry no Family id, so they go through `ChildDataFilter<TEntity>`, which joins `Child`; `Plan` rows are shared by every Family.
+**Progress repository** (`IProgressRepository` is generic over a target; `PlanProgressRepository` is the Plan's, no base class): a Child's Attempts at a set of Chapters, read as one EF Core projection over the progress tables (ADR-0021). Purpose-built, like `ActionLedger`. Progress rows carry no Family id, so they go through `ChildDataFilter<TEntity>`, which joins `Child`; `Plan` rows are shared by every Family.
 
 **Profile** (`RepositoryProfile`): the one Mapster `IRegister` for service model ⇄ entity. Only what is not by name goes
 here (the Board, stored as text).
