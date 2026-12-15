@@ -22,16 +22,6 @@ public sealed class ProgressController(IServiceProvider services, IMapper mapper
     public async Task<ActionResult<ProgressModel>> Get(Guid childId, string targetId, string kind, CancellationToken cancellationToken) =>
         Ok(mapper.Map<ProgressModel>(await ServiceOf(kind).OfAsync(childId, targetId, cancellationToken)));
 
-    [HttpGet("history")]
-    public async Task<ActionResult<ProgressHistoryModel>> History(
-        Guid childId,
-        string targetId,
-        string kind,
-        [FromQuery] int? limit,
-        [FromQuery] string cursor,
-        CancellationToken cancellationToken
-    ) => Ok(mapper.Map<ProgressHistoryModel>(await ServiceOf(kind).HistoryAsync(childId, targetId, limit, cursor, cancellationToken)));
-
     [HttpPost]
     [RequestSizeLimit(1024)]
     public async Task<ActionResult<ProgressModel>> Start(

@@ -1,6 +1,6 @@
 namespace Lantern.Api.Models;
 
-public sealed class ChapterHistoryModel : ProgressHistoryModel
+public sealed class ChapterHistoryModel
 {
     public ChapterHeaderModel Chapter { get; set; }
 

@@ -16,7 +16,6 @@ internal sealed class ApiProfile : IRegister
             .Map(registration => registration.ConsentAccepted, request => request.Consent.Accepted)
             .Map(registration => registration.ConsentNoticeVersion, request => request.Consent.NoticeVersion);
 
-        config.NewConfig<ChapterAttempts, ProgressHistoryModel>().MapWith(attempts => attempts.Adapt<ChapterHistoryModel>(config));
         config.NewConfig<Check, CheckModel>().Map(model => model.Wrong, check => check.Results.Where(result => !result.Right));
     }
 }

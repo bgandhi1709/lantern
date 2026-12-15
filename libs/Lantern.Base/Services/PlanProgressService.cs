@@ -28,7 +28,4 @@ internal sealed class PlanProgressService(ISubjectService subjects, IServiceBase
 
         return await progress.StartAsync(child.FamilyId, childId, plan.ChapterId, plan.PlanId, cancellationToken);
     }
-
-    public async Task<ProgressHistory> HistoryAsync(Guid childId, string chapterId, int? limit, string cursor, CancellationToken cancellationToken) =>
-        await subjects.AttemptsAsync(childId, chapterId, limit, cursor, cancellationToken);
 }

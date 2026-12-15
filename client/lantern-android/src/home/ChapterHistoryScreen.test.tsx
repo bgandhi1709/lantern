@@ -43,7 +43,7 @@ async function answerAttemptsWith(answer: (path: string) => unknown) {
   answerLikeTheApi(get, await registerFamilyOnThisPhone());
   const real = get.getMockImplementation();
   get.mockImplementation((path: string, schema: { parse: (value: unknown) => unknown }) =>
-    path.includes('/history')
+    path.includes('/attempts')
       ? Promise.resolve(answer(path)).then((value) => schema.parse(value))
       : real?.(path, schema),
   );
@@ -52,7 +52,7 @@ async function answerAttemptsWith(answer: (path: string) => unknown) {
 const attemptRequests = () =>
   get.mock.calls
     .map(([path]: [string]) => path)
-    .filter((path: string) => path.includes('/history'));
+    .filter((path: string) => path.includes('/attempts'));
 
 beforeEach(async () => {
   await clearAll();
@@ -152,14 +152,14 @@ describe('Chapter history', () => {
     await screen.findByText('Chapter history');
     await waitFor(() => expect(attemptRequests()).toHaveLength(1));
     expect(attemptRequests()[0]).toBe(
-      `/v1/children/${AARYA}/progress/plan/mathematics-3/history?limit=10`,
+      `/v1/children/${AARYA}/chapters/mathematics-3/attempts?limit=10`,
     );
 
     await fireEvent(screen.getByTestId('history-list'), 'endReached');
 
     await waitFor(() => expect(attemptRequests()).toHaveLength(2));
     expect(attemptRequests()[1]).toBe(
-      `/v1/children/${AARYA}/progress/plan/mathematics-3/history?limit=10&cursor=10`,
+      `/v1/children/${AARYA}/chapters/mathematics-3/attempts?limit=10&cursor=10`,
     );
   });
 });
