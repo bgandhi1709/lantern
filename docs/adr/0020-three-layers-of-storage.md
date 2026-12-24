@@ -9,7 +9,7 @@ Family rows were held together by ETags, a commit-point row and hand-written swe
 Lantern now stores each kind of data in the layer that fits it (spec #204, D136):
 
 - **Azure SQL** holds what is relational: Family, Parent, Child, teaching progress and the action ledger. An action and
-  the change that caused it commit together.
+  the change that caused it can now commit together, but do not yet: the ledger row is written on its own (ADR-0021).
 - **Cosmos DB** holds a Board's content as documents, one shared copy that every Child of a Class reads. The `content`
   container is partitioned on `/classKey` (for example `cbse-3`) and holds five kinds of document: board, class, book,
   chapter and plan ([`contracts/README.md`](../architecture/contracts/README.md)). The class document is written last,

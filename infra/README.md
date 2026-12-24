@@ -63,11 +63,11 @@ placeholder coming back.
 
 `main.bicep` creates the Cosmos DB account `cosmos-lantern-uat` ([ADR-0020](../docs/adr/0020-three-layers-of-storage.md), spec #204), the database `lantern` and the container `content`, partitioned on `/classKey`, with 1,000 RU/s on the container (the `cosmos` param in the bicepparam). The names are written once there and the app never creates any of them. The account is on the free tier (the first 1,000 RU/s and 25 GB), and a subscription has one free-tier account, chosen when the account is created: if another account in the subscription already holds it, the deployment fails and the template is changed here. Key sign-in is off (`disableLocalAuth`), so every caller signs in with Entra ID and a Cosmos DB data role.
 
-- The API's managed identity gets the built-in Data Reader role. It lands before the first story that reads Cosmos DB (#194), so the role is confirmed before the release that needs it.
+- The API's managed identity gets the built-in Data Reader role. The API is the only app that reads Cosmos DB.
 - Whoever loads the content needs the built-in Data Contributor role. The release passes no `LOADER_PRINCIPAL_ID`, so grant it once by hand, or set `LOADER_PRINCIPAL_ID` to an object id for a manual deployment:
   `az cosmosdb sql role assignment create -g rg-lantern-dev -a cosmos-lantern-uat --role-definition-id 00000000-0000-0000-0000-000000000002 --scope / --principal-id $(az ad signed-in-user show --query id -o tsv)`
 - The subscription must have the `Microsoft.DocumentDB` provider registered: `infra/bootstrap.sh` registers it with the others, and the release preflight fails with that fix while it is not. The deploying identity cannot register a provider.
-- The container stays empty until the one-off migration has loaded the `ncert` and `ssc` Boards into it (D136). Nothing reads it yet. The apps are not given the account's endpoint until #194 adds the setting.
+- The one-off migration loaded the `ncert` and `ssc` Boards into the container (D136). The API reads Subjects, Chapters and Plans from it, with the endpoint, database and container names passed as `Cosmos__*` settings; `Lantern.Functions` is given none of them.
 - The local stack runs the Linux emulator (`cosmos` in `deploy/local/docker-compose.yml`, host port 8091, because Metro holds 8081).
 
 ### The One-time code email (`acs-connection-string`)
@@ -139,7 +139,7 @@ The `Azure Service Bus Data Owner` role of `id-lantern-uat` on the resource grou
 
 ## Board containers
 
-`ncert` and `ssc` hold each Board's built content and media. No app reads them: the API reads the shared class documents in Cosmos DB (ADR-0020), and the per-Child copy that `Lantern.Functions` once made from them is gone (D139). They stay for the media that remains in Blob.
+`ncert` and `ssc` hold each Board's built content and media. The API streams each Concept's video and poster from them (D141), and reads all other content from the shared documents in Cosmos DB (ADR-0020). The per-Child copy that `Lantern.Functions` once made from them is gone (D139).
 
 **Once, after the release of #209:** delete the `create-workspace` and `create-workspace-delay` queues from CloudAMQP (`apply-topology.sh` only adds, so it never removes them), and empty the `family` container of what the copy left (D137: no pilot Family exists).
 
