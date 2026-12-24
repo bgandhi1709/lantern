@@ -1,11 +1,12 @@
 import { Text, View } from 'react-native';
 
 import { useStrings } from '../shared/i18n';
-import type { ChapterPlan } from './planApi';
+import { ConceptBar } from '../shared/ui/ConceptBar';
+import type { ChapterPlan, PlanProgress } from './planApi';
 
-type Props = { plan: ChapterPlan };
+type Props = { plan: ChapterPlan; progress: PlanProgress | null };
 
-export function PlanChapterCard({ plan }: Props) {
+export function PlanChapterCard({ plan, progress }: Props) {
   const text = useStrings().plan;
 
   return (
@@ -17,9 +18,13 @@ export function PlanChapterCard({ plan }: Props) {
         {plan.title}
       </Text>
       <Text className="lantern-paragraph">{plan.summary}</Text>
-      <View className="self-start lantern-chip px-3 py-1">
-        <Text className="lantern-chapter-meta">{text.conceptCount(plan.concepts.length)}</Text>
-      </View>
+      {progress ? (
+        <ConceptBar checked={progress.chapter.conceptsChecked} total={plan.concepts.length} />
+      ) : (
+        <View className="self-start lantern-chip px-3 py-1">
+          <Text className="lantern-chapter-meta">{text.conceptCount(plan.concepts.length)}</Text>
+        </View>
+      )}
     </View>
   );
 }

@@ -7,15 +7,17 @@ public sealed class ChapterEntry
     public ChapterEntry(Chapter chapter, ChapterProgress progress)
     {
         ArgumentNullException.ThrowIfNull(chapter);
+        ArgumentNullException.ThrowIfNull(progress);
 
         ChapterId = chapter.ChapterId;
         Number = chapter.Number;
         Title = chapter.Title;
         Summary = chapter.Summary;
-        State = progress?.State ?? ChapterState.NotStarted;
-        AttemptCount = progress?.AttemptCount ?? 0;
-        ConceptsDone = progress?.ConceptsDone;
-        ConceptCount = progress?.ConceptCount;
+        State = progress.State;
+        Action = progress.Action;
+        AttemptCount = progress.AttemptCount;
+        ConceptsChecked = progress.ConceptsChecked;
+        ConceptCount = progress.ConceptCount;
     }
 
     public string ChapterId { get; }
@@ -28,9 +30,11 @@ public sealed class ChapterEntry
 
     public ChapterState State { get; }
 
+    public ChapterAction Action { get; }
+
     public int AttemptCount { get; }
 
-    public int? ConceptsDone { get; }
+    public int ConceptsChecked { get; }
 
     public int? ConceptCount { get; }
 }

@@ -10,9 +10,9 @@ public sealed class Attempt
 
     public int ConceptCount { get; set; }
 
-    public int ConceptsDone { get; set; }
+    public int ConceptsChecked { get; set; }
 
     public IReadOnlyList<Check> Checks { get; set; } = [];
 
-    public ChapterState State => ChapterStates.Of(Checks.Count, ConceptsDone, ConceptCount);
+    public ChapterState State => Checks.Count > 0 ? ChapterState.Checked : ChapterState.Planned;
 }

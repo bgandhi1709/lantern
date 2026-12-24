@@ -795,3 +795,23 @@ The #230 retro turned its mistakes into checks:
 - Lint refuses a `key` on a scroll view, the cause of the video player rebuilt on every page. `react/no-array-index-key` was tried and dropped: the app's index-keyed lists are fixed and can hold repeated items, so the index is the right key for them.
 - The API tests run in a seeded random order. The seed is printed in pre-commit and CI, and `TEST_SEED=<seed>` replays an order-dependent failure.
 - A change of structure asked for in the middle of a PR is sketched as a call tree before it is coded. A design change edits its numbered board in place. A pure helper lives outside the modules that tests mock. Notes on testing with the phone are in `docs/agents/app-workflow.md`.
+
+### D155. A Concept is Checked or not; opening it is recorded, and nothing marks it taught (2026-12-16, issue #231)
+
+The Check milestone (#241) replaced Got it: a Concept moves on when its Concept Check is Locked, not on a tap. So #231 records only what the Parent opened, and counts only what was checked:
+
+- **Opened** is recorded in a started Plan's current Attempt; opening again only moves `LastOpenedAt`. Before Start nothing is recorded. The write is `POST plan/progress/concepts/{conceptId}/opened` on a new `IPlanProgressService`, and it answers with the Plan's progress. A failed one is not retried and blocks nothing; only when the server answered with an error does the phone read the progress instead, so a timeout costs one wait, not two.
+- **Start records Concept 1 as opened** in the same request, because Start always opens Concept 1 at page 1: from the Plan screen, and from the last page of a previewed Concept, whichever Concept it was. A first open is an update that finds no row, then an insert; a single-statement upsert would need raw SQL, which the data layer does not use yet.
+- A **Concept stage** is not checked, then Checked, read from the Concept's Check answers. The **current** Concept is the first one not checked. The Chapter state Taught is gone.
+- `ConceptProgress.TaughtAt` is no longer read or written. The column and its index stay until #243's migration drops them, so this release needs no migration.
+- **No Concept is locked in this story.** Any Concept can be opened, before or after Start; #251 locks the next Concept until this one's Check is Locked.
+- Before Start a Concept is a preview, and its last page offers Start this Plan. After Start the last page offers Next Concept, or Back to the Plan on the last one; #249 puts Check this Concept there.
+- One bar, *Checked n of N* Concepts, on the Plan card, each Chapter card and the Subject summary. It stays at 0 until the Concept Check ships. The Chapter card does not repeat the count in words, but its spoken label keeps it; the Chapter history, which has no bar, shows it in words.
+- The Subject summary's headline counts Chapters, *n of N complete*, where complete is a Chapter whose action is Open Plan. It replaces the old *n of N checked* Chapters headline. Its bar counts only Chapters whose manifest has a Concept count, on both sides, so it never passes N.
+- The Chapters list and the Plan screen read again on return only when progress changed while they were away (today, a Start), not on every return. The Chapters list counts checked Concepts in SQL and reads no answers.
+- `conceptCount` per Chapter is written into the class manifest by the content pipeline (lantern-utilities), so `SubjectService` no longer reads Plans. A Chapter with no count shows no bar.
+- A Chapter's action (**Chapter action**) is Plan before a Plan starts, Continue while any Concept is not checked, and Open Plan once all are. The Chapter history's button follows the same action. A started Chapter whose manifest has no Concept count stays at Continue. Continue on a Chapter card opens the Plan screen, whose Continue opens the current Concept (Concept 1 until Checks exist); the Chapters list reads no Plans, so it cannot know the current Concept.
+- The lesson's Start this Plan is counted in analytics as `start-plan-from-lesson`, next to `start-plan` and `continue-plan` from #230.
+- The shapes of `chapters`, `plan/progress` and the history change. A phone on the build before #231 cannot read them, so the UAT phone is updated with the same release.
+
+Built first, then removed before release: Yes, taught and Not yet, the `taught` write, the Taught bar and the `concept-locked` refusal.

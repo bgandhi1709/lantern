@@ -17,9 +17,9 @@ public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture 
 
     private static readonly Chapter[] Mathematics =
     [
-        new("gegp101", "gegp1", 1, "Large Numbers", "Reading and writing big numbers."),
-        new("gegp102", "gegp1", 2, "Fractions", "Parts of a whole."),
-        new("gegp201", "gegp2", 1, "Shapes", "Flat shapes and their sides."),
+        new("gegp101", "gegp1", 1, "Large Numbers", "Reading and writing big numbers.", null),
+        new("gegp102", "gegp1", 2, "Fractions", "Parts of a whole.", null),
+        new("gegp201", "gegp2", 1, "Shapes", "Flat shapes and their sides.", null),
     ];
 
     private static readonly (Subject Subject, Chapter[] Chapters)[] ClassEight = [(new Subject("mathematics", "Mathematics", "maths", Mathematics.Length), Mathematics)];
@@ -34,10 +34,10 @@ public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture 
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
         await StartAsync(child, "gegp102", 3, Day);
-        await TaughtAsync(child, "gegp102", "c1", "c2", "c3");
+        await OpenedAsync(child, "gegp102", "c1", "c2", "c3");
         await CheckAsync(child, "gegp102", Day.AddDays(3), ("c1", true), ("c2", false));
         await StartAsync(child, "gegp102", 3, Day.AddDays(14));
-        await TaughtAsync(child, "gegp102", "c1");
+        await OpenedAsync(child, "gegp102", "c1");
 
         var response = await client.GetAsync(AttemptsOf(child, "gegp102"));
 
@@ -45,12 +45,17 @@ public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture 
         AssertJson(
             """
             {
-              "started": true, "attemptNumber": 2,
+              "started": true, "attemptNumber": 2, "currentConceptId": "c1",
+              "concepts": [
+                { "conceptId": "c1", "checked": false },
+                { "conceptId": "c2", "checked": false },
+                { "conceptId": "c3", "checked": false }
+              ],
               "chapter": { "chapterId": "gegp102", "number": 2, "title": "Fractions", "subjectId": "mathematics", "subjectName": "Mathematics",
-                           "state": "planned", "attemptCount": 2, "checkCount": 1, "conceptsDone": 1, "conceptCount": 3 },
+                           "state": "planned", "action": "continue", "attemptCount": 2, "checkCount": 1, "conceptsChecked": 0, "conceptCount": 3 },
               "items": [
-                { "attemptNumber": 2, "plannedAt": "2026-10-15T16:05:40+00:00", "state": "planned", "conceptsDone": 1, "conceptCount": 3, "checks": [] },
-                { "attemptNumber": 1, "plannedAt": "2026-10-01T16:05:40+00:00", "state": "checked", "conceptsDone": 3, "conceptCount": 3,
+                { "attemptNumber": 2, "plannedAt": "2026-10-15T16:05:40+00:00", "state": "planned", "conceptsChecked": 0, "conceptCount": 3, "checks": [] },
+                { "attemptNumber": 1, "plannedAt": "2026-10-01T16:05:40+00:00", "state": "checked", "conceptsChecked": 2, "conceptCount": 3,
                   "checks": [
                     { "checkId": "plan:gegp102:1", "checkNumber": 1, "takenAt": "2026-10-04T16:05:40+00:00", "right": 1, "of": 2,
                       "wrong": [ { "conceptId": "c2", "title": "Concept 2" } ] }
@@ -208,8 +213,8 @@ public sealed class PlanProgressHistoryTests(AzuriteFixture azurite, SqlFixture 
         await Seed.StartAsync(child.ChildId, chapterId, at);
     }
 
-    private Task TaughtAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds) =>
-        Seed.TaughtAsync(child.ChildId, chapterId, Day, conceptIds);
+    private Task OpenedAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds) =>
+        Seed.OpenedAsync(child.ChildId, chapterId, Day, conceptIds);
 
     private Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId, DateTimeOffset at, params (string ConceptId, bool Right)[] marks) =>
         Seed.CheckAsync(child.ChildId, chapterId, at, marks);

@@ -2,12 +2,14 @@ import { useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { ConceptVideo } from './ConceptVideo';
+import type { ForwardAction } from './lessonActions';
 import { LessonFooter } from './LessonFooter';
 import { LessonHeader } from './LessonHeader';
 import type { LessonPage } from './lessonPages';
 import { LessonPageView } from './LessonPageView';
 import type { ConceptMedia, PlanConcept } from './planApi';
 import { PlanStatusView } from './PlanStatusView';
+import { StartPlanCard } from './StartPlanCard';
 import type { PlanStatus } from './usePlanRequest';
 
 type Props = {
@@ -18,11 +20,14 @@ type Props = {
   pages: LessonPage[];
   page: number;
   media: ConceptMedia | null;
-  hasNextConcept: boolean;
+  forward: ForwardAction;
+  starting: boolean;
+  startFailed: boolean;
   onClose: () => void;
   onBack: () => void;
   onNext: () => void;
   onNextConcept: () => void;
+  onStart: () => void;
   onTryAgain: () => void;
 };
 
@@ -66,14 +71,16 @@ export function LessonView(props: Props) {
           </View>
         ) : null}
         <LessonPageView concept={concept} page={current} />
+        {props.forward === 'start' ? <StartPlanCard failed={props.startFailed} /> : null}
       </ScrollView>
       <LessonFooter
         firstPage={page === 0}
-        lastPage={page === pages.length - 1}
-        hasNextConcept={props.hasNextConcept}
+        forward={props.forward}
+        starting={props.starting}
         onBack={props.onBack}
         onNext={props.onNext}
         onNextConcept={props.onNextConcept}
+        onStart={props.onStart}
         onClose={props.onClose}
       />
     </View>

@@ -150,9 +150,17 @@ _Avoid_: Lesson plan, session plan, schedule
 One pass at a Plan that ends in one Check. The Parent taps Start to begin the first; after a Check, Teach again starts the next with the Concepts taught afresh, and Check again starts the next with the Concepts carried over, straight to a new Check. A Plan has at most three Attempts. Every Attempt and every Check is kept, with its marks.
 _Avoid_: Round, session
 
+**Concept stage**:
+Where a Concept stands in an Attempt: not checked, or Checked (its Check questions were answered). Opening a Concept is recorded but does not change its stage. The current Concept is the first one not Checked.
+_Avoid_: Done, complete (for a Concept)
+
 **Chapter state**:
-Where a Chapter stands for a Child, read from its newest Plan and that Plan's latest Attempt: Not started (no Plan started), Planned (started), Taught (every Concept of the Attempt taught), Checked (the Attempt's Check was taken) or Done (the Parent closed the Plan as Done). Regenerate closes the Plan and starts a new one, which makes the Chapter Planned again. A closed Plan never changes, and its marks stay in the History.
+Where a Chapter stands for a Child, read from its newest Plan and that Plan's latest Attempt: Not started (no Plan started), Planned (started), Checked (the Attempt's Check was taken) or Done (the Parent closed the Plan as Done). Regenerate closes the Plan and starts a new one, which makes the Chapter Planned again. A closed Plan never changes, and its marks stay in the History.
 _Avoid_: Stage (a band of Classes), status
+
+**Chapter action**:
+The next step a Chapter offers the Parent, decided by the API: Plan before a Plan is started, Continue while any Concept of the latest Attempt is not checked, and Open Plan once all are. The Chapter card and the Chapter history show the same one. Not an **Action**, which is background work.
+_Avoid_: Next step, button (for the choice itself)
 
 **Chapter summary**:
 A few plain lines on what a Chapter is about, shown before the Parent opens its Plan. Written once, offline, for every Chapter.

@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { createFamilyKeys, lockText, makeFamilyId } from '../shared/crypto';
 import { keepFamilyKey } from '../shared/storage';
 import { FAKE_UID, fakeRestoredSession } from './fakeFirebaseAuth';
-import { SHARING_PLAN } from './planFixtures';
+import { SHARING_PLAN, planProgress } from './planFixtures';
 
 export const AARYA = '11111111-1111-4111-8111-111111111111';
 export const ROHAN = '22222222-2222-4222-8222-222222222222';
@@ -38,25 +38,33 @@ export type FakeChapter = {
   number: number;
   title: string;
   summary: string;
-  state: 'not-started' | 'planned' | 'taught' | 'checked';
+  state: 'not-started' | 'planned' | 'checked';
+  action: 'plan' | 'continue' | 'open-plan';
   attemptCount: number;
-  conceptsDone: number | null;
+  conceptsChecked: number;
   conceptCount: number | null;
 };
 
-type Started = [state: FakeChapter['state'], attempts: number, done: number, of: number];
+type Started = [state: FakeChapter['state'], attempts: number, checked: number, of: number];
+
+const CONCEPTS_IN_A_FAKE_CHAPTER = 5;
 
 const chaptersOf = (subjectId: string, rows: [string, string, Started?][]): FakeChapter[] =>
-  rows.map(([title, summary, started], index) => ({
-    chapterId: `${subjectId}-${index + 1}`,
-    number: index + 1,
-    title,
-    summary,
-    state: started?.[0] ?? 'not-started',
-    attemptCount: started?.[1] ?? 0,
-    conceptsDone: started ? started[2] : null,
-    conceptCount: started ? started[3] : null,
-  }));
+  rows.map(([title, summary, started], index) => {
+    const checked = started?.[2] ?? 0;
+    const of = started?.[3] ?? CONCEPTS_IN_A_FAKE_CHAPTER;
+    return {
+      chapterId: `${subjectId}-${index + 1}`,
+      number: index + 1,
+      title,
+      summary,
+      state: started?.[0] ?? 'not-started',
+      action: !started ? 'plan' : checked === of ? 'open-plan' : 'continue',
+      attemptCount: started?.[1] ?? 0,
+      conceptsChecked: checked,
+      conceptCount: of,
+    };
+  });
 
 export const CHAPTER_ROWS: Record<string, FakeChapter[]> = {
   [`${AARYA}/science`]: chaptersOf('science', [
@@ -81,7 +89,7 @@ export const CHAPTER_ROWS: Record<string, FakeChapter[]> = {
     [
       'Lines and Angles',
       'Straight lines, how they meet, and the angle between them.',
-      ['taught', 1, 5, 5],
+      ['planned', 1, 0, 5],
     ],
     [
       'Number Play',
@@ -104,17 +112,16 @@ export function chaptersPageOf(all: FakeChapter[], path: string) {
   const offset = Number(params.get('cursor') ?? 0);
   const query = (params.get('q') ?? '').toLowerCase();
   const matching = all.filter((chapter) => chapter.title.toLowerCase().includes(query));
-  const count = (state: FakeChapter['state']) =>
-    all.filter((chapter) => chapter.state === state).length;
+  const sum = (of: (chapter: FakeChapter) => number) =>
+    all.reduce((total, chapter) => total + of(chapter), 0);
   return {
     items: matching.slice(offset, offset + limit),
     nextCursor: offset + limit < matching.length ? String(offset + limit) : null,
     progress: {
-      notStarted: count('not-started'),
-      planned: count('planned'),
-      taught: count('taught'),
-      checked: count('checked'),
-      states: all.map((chapter) => chapter.state),
+      conceptsChecked: sum((chapter) => chapter.conceptsChecked),
+      conceptCount: sum((chapter) => chapter.conceptCount ?? 0),
+      chaptersComplete: all.filter((chapter) => chapter.action === 'open-plan').length,
+      chapterCount: all.length,
     },
   };
 }
@@ -131,7 +138,7 @@ type FakeAttempt = {
   attemptNumber: number;
   plannedAt: string;
   state: FakeChapter['state'];
-  conceptsDone: number;
+  conceptsChecked: number;
   conceptCount: number;
   checks: FakeCheck[];
 };
@@ -141,7 +148,7 @@ export const NUMBER_PLAY_ATTEMPTS: FakeAttempt[] = [
     attemptNumber: 2,
     plannedAt: '2026-10-20T10:42:11+00:00',
     state: 'planned',
-    conceptsDone: 2,
+    conceptsChecked: 2,
     conceptCount: 5,
     checks: [],
   },
@@ -149,7 +156,7 @@ export const NUMBER_PLAY_ATTEMPTS: FakeAttempt[] = [
     attemptNumber: 1,
     plannedAt: '2026-10-01T09:05:40+00:00',
     state: 'checked',
-    conceptsDone: 5,
+    conceptsChecked: 5,
     conceptCount: 5,
     checks: [
       {
@@ -188,9 +195,10 @@ export function historyPageOf(chapterId: string, path: string) {
       subjectId: chapterId.split('-')[0],
       subjectName: chapterId.startsWith('mathematics') ? 'Mathematics' : 'Science',
       state: row?.state ?? 'not-started',
+      action: row?.action ?? 'plan',
       attemptCount: all.length,
       checkCount: all.reduce((sum, attempt) => sum + attempt.checks.length, 0),
-      conceptsDone: row?.conceptsDone ?? null,
+      conceptsChecked: row?.conceptsChecked ?? 0,
       conceptCount: row?.conceptCount ?? null,
     },
     items: all.slice(offset, offset + limit),
@@ -224,7 +232,11 @@ export function answerLikeTheApi(get: jest.Mock, familyKey: string, miraAdded = 
       return schema.parse(chaptersPageOf(CHAPTER_ROWS[`${childId}/${name}`] ?? [], path));
     }
     if (kind === 'chapters' && path.split('?')[0].endsWith('/plan/progress'))
-      return schema.parse({ started: false, attemptNumber: null, ...historyPageOf(name, path) });
+      return schema.parse({
+        ...planProgress(false),
+        attemptNumber: null,
+        ...historyPageOf(name, path),
+      });
     if (kind === 'chapters' && tail === 'plan')
       return schema.parse({ ...SHARING_PLAN, chapterId: name, planId: `plan:${name}` });
     return schema.parse(SUBJECTS[childId]);

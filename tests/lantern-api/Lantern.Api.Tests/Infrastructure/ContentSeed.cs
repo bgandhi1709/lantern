@@ -57,20 +57,31 @@ internal static class ContentSeed
                         ["chapterCount"] = entry.Chapters.Length,
                         ["chapters"] = new JsonArray(
                             [
-                                .. entry.Chapters.Select(chapter => (JsonNode)new JsonObject
-                                {
-                                    ["chapterId"] = chapter.ChapterId,
-                                    ["bookId"] = chapter.BookId,
-                                    ["number"] = chapter.Number,
-                                    ["title"] = chapter.Title,
-                                    ["summary"] = chapter.Summary,
-                                }),
+                                .. entry.Chapters.Select(ChapterJson),
                             ]
                         ),
                     }),
                 ]
             ),
         }.ToJsonString();
+
+    private static JsonNode ChapterJson(Chapter chapter)
+    {
+        var json = new JsonObject
+        {
+            ["chapterId"] = chapter.ChapterId,
+            ["bookId"] = chapter.BookId,
+            ["number"] = chapter.Number,
+            ["title"] = chapter.Title,
+            ["summary"] = chapter.Summary,
+        };
+        if (chapter.ConceptCount is { } count)
+        {
+            json["conceptCount"] = count;
+        }
+
+        return json;
+    }
 
     private static string BoardKey(BoardType board) => board == BoardType.Ssc ? "ssc" : "cbse";
 

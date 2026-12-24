@@ -23,11 +23,14 @@ const meta = {
       poster: { uri: 'https://example.test/poster.webp', headers: {} },
       video: { uri: 'https://example.test/video.mp4', headers: {} },
     },
-    hasNextConcept: true,
+    forward: 'next',
+    starting: false,
+    startFailed: false,
     onClose: fn(),
     onBack: fn(),
     onNext: fn(),
     onNextConcept: fn(),
+    onStart: fn(),
     onTryAgain: fn(),
   },
 } satisfies Meta<typeof LessonView>;
@@ -40,14 +43,22 @@ export const BeforeYouStart: Story = {};
 export const VideoNotLoadedYet: Story = { args: { media: null } };
 export const Explain: Story = { args: { page: 1 } };
 export const QuickCheck: Story = { args: { page: 4 } };
-export const Recall: Story = { args: { page: 5 } };
+export const Recall: Story = { args: { page: 5, forward: 'next-concept' } };
 export const LastConceptRecall: Story = {
-  args: { page: 5, conceptNumber: 3, hasNextConcept: false },
+  args: { page: 5, conceptNumber: 3, forward: 'back-to-plan' },
+};
+export const RecallBeforeStart: Story = { args: { page: 5, forward: 'start' } };
+export const RecallStartFailed: Story = {
+  args: { page: 5, forward: 'start', startFailed: true },
 };
 export const Loading: Story = { args: { status: 'loading', concept: null, pages: [] } };
 export const Failed: Story = { args: { status: 'failed', concept: null, pages: [] } };
 export const LongLabels: Story = {
-  args: { concept: LONG_PLAN.concepts[0], pages: lessonPages(LONG_PLAN.concepts[0]), page: 1 },
+  args: {
+    concept: LONG_PLAN.concepts[0],
+    pages: lessonPages(LONG_PLAN.concepts[0]),
+    page: 1,
+  },
 };
 export const Dark: Story = {
   decorators: [

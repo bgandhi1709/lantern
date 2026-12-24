@@ -12,8 +12,8 @@ public sealed class ContentRepositoryTests(CosmosFixture cosmos)
 {
     private static readonly Chapter[] English =
     [
-        new("ssc1-english-01", "ssc1-english", 1, "Unit One", "Rhymes, letters and greetings."),
-        new("ssc1-english-02", "ssc1-english", 2, "Unit Two", "Colours, numbers and the family."),
+        new("ssc1-english-01", "ssc1-english", 1, "Unit One", "Rhymes, letters and greetings.", null),
+        new("ssc1-english-02", "ssc1-english", 2, "Unit Two", "Colours, numbers and the family.", null),
     ];
 
     private static readonly Guid Aarya = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
