@@ -15,7 +15,8 @@
           "bookId": "gegp1",
           "number": 1,
           "title": "Integers",
-          "summary": "About gegp101."
+          "summary": "About gegp101.",
+          "conceptCount": 3
         },
         {
           "chapterId": "gegp102",

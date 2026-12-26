@@ -2,13 +2,14 @@ namespace Lantern.Core.Models;
 
 public sealed class Chapter : IEquatable<Chapter>
 {
-    public Chapter(string chapterId, string bookId, int number, string title, string summary)
+    public Chapter(string chapterId, string bookId, int number, string title, string summary, int? conceptCount)
     {
         ChapterId = chapterId;
         BookId = bookId;
         Number = number;
         Title = title;
         Summary = summary;
+        ConceptCount = conceptCount;
     }
 
     public string ChapterId { get; }
@@ -21,7 +22,9 @@ public sealed class Chapter : IEquatable<Chapter>
 
     public string Summary { get; }
 
-    public Chapter WithNumber(int number) => new(ChapterId, BookId, number, Title, Summary);
+    public int? ConceptCount { get; }
+
+    public Chapter WithNumber(int number) => new(ChapterId, BookId, number, Title, Summary, ConceptCount);
 
     public bool Equals(Chapter other) =>
         other is not null
@@ -29,9 +32,10 @@ public sealed class Chapter : IEquatable<Chapter>
         && BookId == other.BookId
         && Number == other.Number
         && Title == other.Title
-        && Summary == other.Summary;
+        && Summary == other.Summary
+        && ConceptCount == other.ConceptCount;
 
     public override bool Equals(object obj) => Equals(obj as Chapter);
 
-    public override int GetHashCode() => HashCode.Combine(ChapterId, BookId, Number, Title, Summary);
+    public override int GetHashCode() => HashCode.Combine(ChapterId, BookId, Number, Title, Summary, ConceptCount);
 }

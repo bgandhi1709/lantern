@@ -26,20 +26,34 @@ public sealed class PlanProgressRepositoryTests(SqlFixture sql) : IAsyncLifetime
         Assert.Empty(await Repository.AttemptsAsync(familyId, childId, NumberPlay, CancellationToken.None));
 
     [Fact]
-    public async Task AttemptsAsync_TwoAttempts_ComeOldestFirst_EachWithItsTaughtCountAndAnswers()
+    public async Task AttemptsAsync_TwoAttempts_ComeOldestFirst_EachWithItsCheckedCountAndAnswers()
     {
         await Seed.StartAsync(childId, "gegp103", Day);
-        await Seed.TaughtAsync(childId, "gegp103", Day, "c1", "c2");
+        await Seed.OpenedAsync(childId, "gegp103", Day, "c1", "c2");
         await Seed.CheckAsync(childId, "gegp103", Day.AddDays(1), ("c2", false), ("c1", true), ("c1", false));
         await Seed.StartAsync(childId, "gegp103", Day.AddDays(2));
-        await Seed.TaughtAsync(childId, "gegp103", Day.AddDays(2), "c1");
+        await Seed.OpenedAsync(childId, "gegp103", Day.AddDays(2), "c1");
 
         var attempts = await Repository.AttemptsAsync(familyId, childId, NumberPlay, CancellationToken.None);
 
-        Assert.Equal([(1, 2, (DateTimeOffset?)Day.AddDays(1)), (2, 1, null)], attempts.Select(a => (a.AttemptNumber, a.ConceptsTaught, a.CheckedAt)));
+        Assert.Equal([(1, 2, (DateTimeOffset?)Day.AddDays(1)), (2, 0, null)], attempts.Select(a => (a.AttemptNumber, a.ConceptsChecked, a.CheckedAt)));
         Assert.Equal([("c1", 1, true), ("c1", 2, false), ("c2", 1, false)], attempts[0].Answers.Select(a => (a.ConceptId, a.QuestionNumber, a.IsRight)));
         Assert.Empty(attempts[1].Answers);
         Assert.Equal(("gegp103", "plan:gegp103", Day), (attempts[0].ChapterId, attempts[0].PlanId, attempts[0].StartedAt));
+    }
+
+    [Fact]
+    public async Task AttemptSummariesAsync_CountsEachAttemptsCheckedConcepts_InOneQuery_WithoutReadingAnswers()
+    {
+        await Seed.StartAsync(childId, "gegp103", Day);
+        await Seed.CheckAsync(childId, "gegp103", Day.AddDays(1), ("c2", false), ("c1", true), ("c1", false));
+        await Seed.StartAsync(childId, "gegp103", Day.AddDays(2));
+        var before = harness.Sql.Commands;
+
+        var attempts = await Repository.AttemptSummariesAsync(familyId, childId, NumberPlay, CancellationToken.None);
+
+        Assert.Equal(1, harness.Sql.Commands - before);
+        Assert.Equal([(1, 2, true), (2, 0, true)], attempts.Select(a => (a.AttemptNumber, a.ConceptsChecked, a.Answers.Count == 0)));
     }
 
     [Fact]

@@ -8,11 +8,12 @@ const meta = {
   component: LessonFooter,
   args: {
     firstPage: false,
-    lastPage: false,
-    hasNextConcept: true,
+    forward: 'next',
+    starting: false,
     onBack: fn(),
     onNext: fn(),
     onNextConcept: fn(),
+    onStart: fn(),
     onClose: fn(),
   },
 } satisfies Meta<typeof LessonFooter>;
@@ -23,5 +24,7 @@ type Story = StoryObj<typeof meta>;
 
 export const MiddlePage: Story = {};
 export const FirstPage: Story = { args: { firstPage: true } };
-export const LastPageNextConcept: Story = { args: { lastPage: true } };
-export const LastPageLastConcept: Story = { args: { lastPage: true, hasNextConcept: false } };
+export const LastPageBeforeStart: Story = { args: { forward: 'start' } };
+export const LastPageStarting: Story = { args: { forward: 'start', starting: true } };
+export const LastPageNextConcept: Story = { args: { forward: 'next-concept' } };
+export const LastPageLastConcept: Story = { args: { forward: 'back-to-plan' } };

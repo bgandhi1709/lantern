@@ -11,9 +11,6 @@ public enum ChapterState
     [JsonStringEnumMemberName("planned")]
     Planned,
 
-    [JsonStringEnumMemberName("taught")]
-    Taught,
-
     [JsonStringEnumMemberName("checked")]
     Checked,
 }

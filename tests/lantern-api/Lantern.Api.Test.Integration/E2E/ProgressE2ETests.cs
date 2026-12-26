@@ -12,7 +12,7 @@ public sealed class ProgressE2ETests
 {
     private static readonly Uri Register = new("/v1/register", UriKind.Relative);
 
-    private static readonly string[] SeededStates = ["planned", "checked", "taught", "planned"];
+    private static readonly string[] SeededStates = ["planned", "checked", "planned", "planned"];
 
     [Fact]
     public async Task AFreshChild_HasEveryChapterNotStarted_AndNoHistory()
@@ -26,7 +26,8 @@ public sealed class ProgressE2ETests
         var history = (await client.GetFromJsonAsync<JsonNode>(AttemptsOf(child.ChildId, firstChapter)))!;
 
         Assert.All(page["items"]!.AsArray(), item => Assert.Equal("not-started", (string)item!["state"]!));
-        Assert.Equal(0, (int)page["progress"]!["checked"]! + (int)page["progress"]!["taught"]! + (int)page["progress"]!["planned"]!);
+        Assert.Equal((0, 0), ((int)page["progress"]!["conceptsChecked"]!, (int)page["progress"]!["chaptersComplete"]!));
+        Assert.All(page["items"]!.AsArray(), item => Assert.Equal("plan", (string)item!["action"]!));
         Assert.Empty(history["items"]!.AsArray());
         Assert.Equal("not-started", (string)history["chapter"]!["state"]!);
     }
@@ -46,8 +47,8 @@ public sealed class ProgressE2ETests
         var attempts = history["items"]!.AsArray();
 
         Assert.Equal(expected, items.Select(item => (string)item!["state"]!));
-        Assert.Equal(items.Count, page["progress"]!["states"]!.AsArray().Count);
-        Assert.Equal((2, 1, "planned", 1), ((int)history["chapter"]!["attemptCount"]!, (int)history["chapter"]!["checkCount"]!, (string)history["chapter"]!["state"]!, (int)history["chapter"]!["conceptsDone"]!));
+        Assert.Equal(items.Count, (int)page["progress"]!["chapterCount"]!);
+        Assert.Equal((2, 1, "planned", 0), ((int)history["chapter"]!["attemptCount"]!, (int)history["chapter"]!["checkCount"]!, (string)history["chapter"]!["state"]!, (int)history["chapter"]!["conceptsChecked"]!));
         Assert.True((int)history["chapter"]!["conceptCount"]! >= 2);
         Assert.Equal([2, 1], attempts.Select(attempt => (int)attempt!["attemptNumber"]!));
         Assert.Equal(["planned", "checked"], attempts.Select(attempt => (string)attempt!["state"]!));
@@ -103,6 +104,62 @@ public sealed class ProgressE2ETests
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(AttemptsOf(child.ChildId, chapterId))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync(AttemptsOf(child.ChildId, "no-such-chapter"))).StatusCode);
     }
+
+    [Fact]
+    public async Task OpeningAConcept_IsRecordedOnlyOnceThePlanIsStarted_AndLeavesEveryConceptUnchecked()
+    {
+        using var client = await NewParentAsync();
+        var child = (await RegisterAsync(client)).Children.Single();
+        var plan = await FirstPlanAsync(client, child.ChildId);
+        var conceptIds = plan["concepts"]!.AsArray().Select(concept => (string)concept!["conceptId"]!).ToList();
+        var chapterId = (string)plan["chapterId"]!;
+
+        var preview = await OpenedAsync(client, child.ChildId, chapterId, conceptIds[0]);
+        await client.PostAsJsonAsync(AttemptsOf(child.ChildId, chapterId), new { planId = (string)plan["planId"]! });
+        var first = await OpenedAsync(client, child.ChildId, chapterId, conceptIds[0]);
+        var again = await OpenedAsync(client, child.ChildId, chapterId, conceptIds[0]);
+        var later = await OpenedAsync(client, child.ChildId, chapterId, conceptIds[^1]);
+
+        Assert.All(new[] { preview, first, again, later }, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.False((bool)(await preview.Content.ReadFromJsonAsync<JsonNode>())!["started"]!);
+        var progress = (await later.Content.ReadFromJsonAsync<JsonNode>())!;
+        Assert.Equal((true, 1, conceptIds[0]), ((bool)progress["started"]!, (int)progress["attemptNumber"]!, (string)progress["currentConceptId"]!));
+        Assert.Equal(conceptIds.Select(id => (id, false)), progress["concepts"]!.AsArray().Select(concept => ((string)concept!["conceptId"]!, (bool)concept["checked"]!)));
+        Assert.Equal((0, conceptIds.Count), ((int)progress["chapter"]!["conceptsChecked"]!, (int)progress["chapter"]!["conceptCount"]!));
+    }
+
+    [Fact]
+    public async Task OpeningAConcept_ThePlanDoesNotHold_OrOfAnotherFamilysChild_IsNotFound_AndTaughtIsNoRoute()
+    {
+        using var owner = await NewParentAsync();
+        using var stranger = await NewParentAsync();
+        var child = (await RegisterAsync(owner)).Children.Single();
+        await RegisterAsync(stranger);
+        var plan = await FirstPlanAsync(owner, child.ChildId);
+        var (chapterId, conceptId) = ((string)plan["chapterId"]!, (string)plan["concepts"]![0]!["conceptId"]!);
+
+        Assert.Equal((HttpStatusCode.NotFound, "concept-not-found"), await ProblemOfAsync(await OpenedAsync(owner, child.ChildId, chapterId, "no-such-concept")));
+        Assert.Equal((HttpStatusCode.NotFound, "child-not-found"), await ProblemOfAsync(await OpenedAsync(stranger, child.ChildId, chapterId, conceptId)));
+        Assert.Equal((HttpStatusCode.NotFound, "child-not-found"), await ProblemOfAsync(await OpenedAsync(stranger, Guid.NewGuid(), chapterId, conceptId)));
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PostAsync(ConceptOf(child.ChildId, chapterId, conceptId, "taught"), null)).StatusCode);
+    }
+
+    private static async Task<JsonNode> FirstPlanAsync(HttpClient client, Guid childId)
+    {
+        var (subjectId, _) = await FirstSubjectAsync(client, childId);
+        var chapterId = (string)(await client.GetFromJsonAsync<JsonNode>(ChaptersOf(childId, subjectId)))!["items"]![0]!["chapterId"]!;
+
+        return (await client.GetFromJsonAsync<JsonNode>(new Uri($"/v1/children/{childId}/chapters/{chapterId}/plan", UriKind.Relative)))!;
+    }
+
+    private static Uri ConceptOf(Guid childId, string chapterId, string conceptId, string verb) =>
+        new($"/v1/children/{childId}/chapters/{chapterId}/plan/progress/concepts/{conceptId}/{verb}", UriKind.Relative);
+
+    private static Task<HttpResponseMessage> OpenedAsync(HttpClient client, Guid childId, string chapterId, string conceptId) =>
+        client.PostAsync(ConceptOf(childId, chapterId, conceptId, "opened"), null);
+
+    private static async Task<(HttpStatusCode Status, string Code)> ProblemOfAsync(HttpResponseMessage response) =>
+        (response.StatusCode, (string)(await response.Content.ReadFromJsonAsync<JsonNode>())!["code"]);
 
     private static async Task SeedAsync(Guid childId)
     {

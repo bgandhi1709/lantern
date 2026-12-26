@@ -1,4 +1,4 @@
-import type { ChapterPlan, PlanConcept } from '../plan/planApi';
+import type { ChapterPlan, PlanConcept, PlanProgress } from '../plan/planApi';
 
 const concept = (number: number, name: string, hasVideo: boolean): PlanConcept => ({
   conceptId: `zzbk101-c${number}`,
@@ -42,4 +42,23 @@ export const LONG_PLAN: ChapterPlan = {
   ...SHARING_PLAN,
   title: 'ભાગ પાડવા અને બાકી રહેતી વસ્તુઓને ઓળખવી: એક લાંબું શીર્ષક',
   concepts: [concept(1, 'समान हिस्से और बचे हुए सामान को पहचानना, एक लंबा नाम', true)],
+};
+
+export const LONG_CONCEPT = concept(
+  2,
+  'समान हिस्से और बचे हुए सामान को पहचानना, एक लंबा नाम',
+  false,
+);
+
+export const planProgress = (started: boolean, checked = 0): PlanProgress => {
+  const concepts = SHARING_PLAN.concepts.map((planned, index) => ({
+    conceptId: planned.conceptId,
+    checked: index < checked,
+  }));
+  return {
+    started,
+    currentConceptId: concepts.find((stage) => !stage.checked)?.conceptId ?? null,
+    concepts,
+    chapter: { conceptsChecked: checked },
+  };
 };

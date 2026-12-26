@@ -4,8 +4,10 @@ import { api } from '../shared/api';
 
 export const CHAPTERS_PAGE_SIZE = 20;
 
-export const CHAPTER_STATES = ['not-started', 'planned', 'taught', 'checked'] as const;
+export const CHAPTER_STATES = ['not-started', 'planned', 'checked'] as const;
 export type ChapterState = (typeof CHAPTER_STATES)[number];
+
+export const CHAPTER_ACTIONS = ['plan', 'continue', 'open-plan'] as const;
 
 const ChaptersPage = z.object({
   items: z.array(
@@ -15,18 +17,18 @@ const ChaptersPage = z.object({
       title: z.string(),
       summary: z.string(),
       state: z.enum(CHAPTER_STATES),
+      action: z.enum(CHAPTER_ACTIONS),
       attemptCount: z.number().int(),
-      conceptsDone: z.number().int().nullable(),
+      conceptsChecked: z.number().int(),
       conceptCount: z.number().int().nullable(),
     }),
   ),
   nextCursor: z.string().nullable(),
   progress: z.object({
-    notStarted: z.number().int(),
-    planned: z.number().int(),
-    taught: z.number().int(),
-    checked: z.number().int(),
-    states: z.array(z.enum(CHAPTER_STATES)),
+    conceptsChecked: z.number().int(),
+    conceptCount: z.number().int(),
+    chaptersComplete: z.number().int(),
+    chapterCount: z.number().int(),
   }),
 });
 

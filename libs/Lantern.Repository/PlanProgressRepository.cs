@@ -33,41 +33,73 @@ internal sealed class PlanProgressRepository(
         CancellationToken cancellationToken
     )
     {
-        var started = StartedPlans(familyId);
-        var attempts = Attempts(familyId);
-        var concepts = conceptFilter.Implicit(conceptProgress.EmptyQueryable, children.EmptyQueryable, familyId);
-        var answers = answerFilter.Implicit(checkAnswers.EmptyQueryable, children.EmptyQueryable, familyId);
-
-        var query =
-            from attempt in attempts
-            join progress in started on new { attempt.ChildId, attempt.PlanId } equals new { progress.ChildId, progress.PlanId }
-            join plan in plans.EmptyQueryable on attempt.PlanId equals plan.PlanId
-            where attempt.ChildId == childId && chapterIds.Contains(plan.ChapterId)
-            orderby progress.StartedAt, attempt.PlanId, attempt.AttemptNumber
-            select new AttemptProgress
+        var answers = Answers(familyId);
+        var query = AttemptRows(familyId, childId, chapterIds)
+            .Select(row => new AttemptProgress
             {
-                ChapterId = plan.ChapterId,
-                PlanId = attempt.PlanId,
-                AttemptNumber = attempt.AttemptNumber,
-                Open = progress.ClosedAt == null,
-                StartedAt = attempt.StartedAt,
-                CheckedAt = attempt.CheckedAt,
-                ConceptsTaught = concepts.Count(concept =>
-                    concept.ChildId == attempt.ChildId
-                    && concept.PlanId == attempt.PlanId
-                    && concept.AttemptNumber == attempt.AttemptNumber
-                    && concept.TaughtAt != null
-                ),
+                ChapterId = row.ChapterId,
+                PlanId = row.Attempt.PlanId,
+                AttemptNumber = row.Attempt.AttemptNumber,
+                Open = row.Open,
+                StartedAt = row.Attempt.StartedAt,
+                CheckedAt = row.Attempt.CheckedAt,
+                ConceptsChecked = answers
+                    .Where(answer => answer.ChildId == row.Attempt.ChildId && answer.PlanId == row.Attempt.PlanId && answer.AttemptNumber == row.Attempt.AttemptNumber)
+                    .Select(answer => answer.ConceptId)
+                    .Distinct()
+                    .Count(),
                 Answers = answers
-                    .Where(answer => answer.ChildId == attempt.ChildId && answer.PlanId == attempt.PlanId && answer.AttemptNumber == attempt.AttemptNumber)
+                    .Where(answer => answer.ChildId == row.Attempt.ChildId && answer.PlanId == row.Attempt.PlanId && answer.AttemptNumber == row.Attempt.AttemptNumber)
                     .OrderBy(answer => answer.ConceptId)
                     .ThenBy(answer => answer.QuestionNumber)
                     .Select(answer => new CheckAnswer { ConceptId = answer.ConceptId, QuestionNumber = answer.QuestionNumber, IsRight = answer.IsRight })
                     .ToList(),
-            };
+            });
 
         return await query.ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<AttemptProgress>> AttemptSummariesAsync(
+        Guid familyId,
+        Guid childId,
+        IReadOnlyCollection<string> chapterIds,
+        CancellationToken cancellationToken
+    )
+    {
+        var answers = Answers(familyId);
+        var query = AttemptRows(familyId, childId, chapterIds)
+            .Select(row => new AttemptProgress
+            {
+                ChapterId = row.ChapterId,
+                PlanId = row.Attempt.PlanId,
+                AttemptNumber = row.Attempt.AttemptNumber,
+                Open = row.Open,
+                StartedAt = row.Attempt.StartedAt,
+                CheckedAt = row.Attempt.CheckedAt,
+                ConceptsChecked = answers
+                    .Where(answer => answer.ChildId == row.Attempt.ChildId && answer.PlanId == row.Attempt.PlanId && answer.AttemptNumber == row.Attempt.AttemptNumber)
+                    .Select(answer => answer.ConceptId)
+                    .Distinct()
+                    .Count(),
+            });
+
+        return await query.ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<AttemptRow> AttemptRows(Guid familyId, Guid childId, IReadOnlyCollection<string> chapterIds) =>
+        from attempt in Attempts(familyId)
+        join progress in StartedPlans(familyId) on new { attempt.ChildId, attempt.PlanId } equals new { progress.ChildId, progress.PlanId }
+        join plan in plans.EmptyQueryable on attempt.PlanId equals plan.PlanId
+        where attempt.ChildId == childId && chapterIds.Contains(plan.ChapterId)
+        orderby progress.StartedAt, attempt.PlanId, attempt.AttemptNumber
+        select new AttemptRow
+        {
+            Attempt = attempt,
+            ChapterId = plan.ChapterId,
+            Open = progress.ClosedAt == null,
+        };
+
+    private IQueryable<CheckAnswerEntity> Answers(Guid familyId) => answerFilter.Implicit(checkAnswers.EmptyQueryable, children.EmptyQueryable, familyId);
 
     public async Task<PlanProgress> OpenAsync(Guid familyId, Guid childId, string targetId, CancellationToken cancellationToken)
     {
@@ -104,6 +136,43 @@ internal sealed class PlanProgressRepository(
         return open;
     }
 
+    public async Task ConceptOpenedAsync(Guid familyId, ConceptKey concept, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        Task<int> ReopenAsync() => conceptProgress.UpdateAsync(ConceptRow(familyId, concept), set => set.SetProperty(entity => entity.LastOpenedAt, now), cancellationToken);
+
+        if (await ReopenAsync() > 0)
+        {
+            return;
+        }
+
+        if (!await conceptProgress.TryAddAsync(NewConcept(concept, now), cancellationToken))
+        {
+            await ReopenAsync();
+        }
+    }
+
+    private IQueryable<ConceptProgressEntity> ConceptRow(Guid familyId, ConceptKey concept) =>
+        conceptFilter
+            .Implicit(conceptProgress.EmptyQueryable, children.EmptyQueryable, familyId)
+            .Where(entity =>
+                entity.ChildId == concept.ChildId
+                && entity.PlanId == concept.PlanId
+                && entity.AttemptNumber == concept.AttemptNumber
+                && entity.ConceptId == concept.ConceptId
+            );
+
+    private static ConceptProgressEntity NewConcept(ConceptKey concept, DateTimeOffset openedAt) =>
+        new()
+        {
+            ChildId = concept.ChildId,
+            PlanId = concept.PlanId,
+            AttemptNumber = concept.AttemptNumber,
+            ConceptId = concept.ConceptId,
+            OpenedAt = openedAt,
+            LastOpenedAt = openedAt,
+        };
+
     private IQueryable<PlanProgressEntity> StartedPlans(Guid familyId) => planFilter.Implicit(planProgress.EmptyQueryable, children.EmptyQueryable, familyId);
 
     private IQueryable<AttemptProgressEntity> Attempts(Guid familyId) =>
@@ -133,5 +202,14 @@ internal sealed class PlanProgressRepository(
         await attemptProgress.AddAsync(new AttemptProgressEntity { ChildId = childId, PlanId = planId, AttemptNumber = firstAttempt, StartedAt = now }, cancellationToken);
 
         return new PlanProgress { AttemptNumber = firstAttempt };
+    }
+
+    private sealed class AttemptRow
+    {
+        public AttemptProgressEntity Attempt { get; init; }
+
+        public string ChapterId { get; init; }
+
+        public bool Open { get; init; }
     }
 }

@@ -18,7 +18,8 @@ export const Checked: Story = {
     chapter: {
       ...NUMBER_PLAY_HEADER,
       state: 'checked',
-      conceptsDone: 5,
+      action: 'open-plan',
+      conceptsChecked: 5,
       attemptCount: 1,
       checkCount: 2,
     },

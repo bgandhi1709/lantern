@@ -289,7 +289,7 @@ public sealed class SubjectsTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
     private static (Subject Subject, Chapter[] Chapters) Loaded(string subjectId, string name, string icon, string bookId, int chapterCount) =>
         (
             new Subject(subjectId, name, icon, chapterCount),
-            [.. Enumerable.Range(1, chapterCount).Select(number => new Chapter($"{bookId}-{number:D2}", bookId, number, $"Chapter {number}", $"Summary {number}."))]
+            [.. Enumerable.Range(1, chapterCount).Select(number => new Chapter($"{bookId}-{number:D2}", bookId, number, $"Chapter {number}", $"Summary {number}.", null))]
         );
 
     private Task LoadClassThreeAsync() => ContentSeed.PutClassAsync(cosmos.Content, BoardType.Cbse, 3, ClassThree);

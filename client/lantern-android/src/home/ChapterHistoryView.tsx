@@ -83,7 +83,7 @@ export function ChapterHistoryView({ history, ...on }: Props) {
       />
       {chapter ? (
         <View className="border-t border-line bg-ground px-4 pb-safe pt-3">
-          <PrimaryButton label={text.actions[chapter.state]} onPress={on.onAction} />
+          <PrimaryButton label={text.actions[chapter.action]} onPress={on.onAction} />
         </View>
       ) : null}
     </View>

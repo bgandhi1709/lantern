@@ -26,10 +26,10 @@ internal sealed class SampleProgress(
 
     private static readonly Sample[] Samples =
     [
-        new(DaysAgo: 18, Taught: int.MaxValue, Wrong: 2, AgainDaysAgo: 3, AgainTaught: 1),
-        new(DaysAgo: 12, Taught: int.MaxValue, Wrong: 2),
-        new(DaysAgo: 5, Taught: int.MaxValue),
-        new(DaysAgo: 1, Taught: 1),
+        new(DaysAgo: 18, Opened: int.MaxValue, Wrong: 2, AgainDaysAgo: 3, AgainOpened: 1),
+        new(DaysAgo: 12, Opened: int.MaxValue, Wrong: 2),
+        new(DaysAgo: 5, Opened: int.MaxValue),
+        new(DaysAgo: 1, Opened: 1),
     ];
 
     public async Task<int> SeedAsync(Guid? onlyChild, bool reset, CancellationToken cancellationToken)
@@ -84,10 +84,10 @@ internal sealed class SampleProgress(
         var at = clock.GetUtcNow().AddDays(-sample.DaysAgo);
         await plans.TryAddAsync(new PlanEntity { PlanId = planId, ChapterId = chapterId }, cancellationToken);
         await planProgress.AddAsync(new PlanProgressEntity { ChildId = childId, PlanId = planId, StartedAt = at }, cancellationToken);
-        await AttemptAsync(childId, planId, 1, conceptIds.Take(sample.Taught), at, sample.Wrong, cancellationToken);
+        await AttemptAsync(childId, planId, 1, conceptIds.Take(sample.Opened), at, sample.Wrong, cancellationToken);
         if (sample.AgainDaysAgo is { } again)
         {
-            await AttemptAsync(childId, planId, 2, conceptIds.Take(sample.AgainTaught), clock.GetUtcNow().AddDays(-again), null, cancellationToken);
+            await AttemptAsync(childId, planId, 2, conceptIds.Take(sample.AgainOpened), clock.GetUtcNow().AddDays(-again), null, cancellationToken);
         }
     }
 
@@ -95,19 +95,19 @@ internal sealed class SampleProgress(
         Guid childId,
         string planId,
         int number,
-        IEnumerable<string> taught,
+        IEnumerable<string> opened,
         DateTimeOffset at,
         int? wrong,
         CancellationToken cancellationToken
     )
     {
-        var concepts = taught.ToList();
+        var concepts = opened.ToList();
         await attemptProgress.AddAsync(
             new AttemptProgressEntity { ChildId = childId, PlanId = planId, AttemptNumber = number, StartedAt = at, CheckedAt = wrong is null ? null : at },
             cancellationToken
         );
         await conceptProgress.AddAsync(
-            [.. concepts.Select(id => new ConceptProgressEntity { ChildId = childId, PlanId = planId, AttemptNumber = number, ConceptId = id, OpenedAt = at, LastOpenedAt = at, TaughtAt = at })],
+            [.. concepts.Select(id => new ConceptProgressEntity { ChildId = childId, PlanId = planId, AttemptNumber = number, ConceptId = id, OpenedAt = at, LastOpenedAt = at })],
             cancellationToken
         );
         if (wrong is { } missed)
@@ -119,5 +119,5 @@ internal sealed class SampleProgress(
         }
     }
 
-    private sealed record Sample(int DaysAgo, int Taught, int? Wrong = null, int? AgainDaysAgo = null, int AgainTaught = 0);
+    private sealed record Sample(int DaysAgo, int Opened, int? Wrong = null, int? AgainDaysAgo = null, int AgainOpened = 0);
 }

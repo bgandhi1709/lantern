@@ -10,7 +10,7 @@ public sealed class AttemptModel
 
     public ChapterState State { get; set; }
 
-    public int ConceptsDone { get; set; }
+    public int ConceptsChecked { get; set; }
 
     public int ConceptCount { get; set; }
 

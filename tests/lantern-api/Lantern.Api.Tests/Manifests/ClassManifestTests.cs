@@ -50,8 +50,8 @@ public sealed class ClassManifestTests
 
         Assert.Equal(
             [
-                new Chapter("xen101", "xen1", 1, "First English Chapter", "A first summary."),
-                new Chapter("xen102", "xen1", 2, "Second English Chapter", "A second summary."),
+                new Chapter("xen101", "xen1", 1, "First English Chapter", "A first summary.", null),
+                new Chapter("xen102", "xen1", 2, "Second English Chapter", "A second summary.", null),
             ],
             chapters
         );
@@ -86,9 +86,9 @@ public sealed class ClassManifestTests
         );
         Assert.Equal(
             [
-                new Chapter("gegp101", "gegp1", 1, "Integers", "About gegp101."),
-                new Chapter("gegp102", "gegp1", 2, "Fractions", "About gegp102."),
-                new Chapter("gegp201", "gegp2", 1, "Lines", "About gegp201."),
+                new Chapter("gegp101", "gegp1", 1, "Integers", "About gegp101.", 3),
+                new Chapter("gegp102", "gegp1", 2, "Fractions", "About gegp102.", null),
+                new Chapter("gegp201", "gegp2", 1, "Lines", "About gegp201.", null),
             ],
             manifest.ChaptersOf("mathematics")
         );

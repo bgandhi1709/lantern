@@ -15,6 +15,7 @@ export const colorsOf = (palette: Palette) => ({
   iconTile: palette.tile,
   onPrimary: palette['on-primary'],
   error: palette.danger,
+  track: palette.track,
 });
 
 export const colors = colorsOf(paletteFor('teal', false));
