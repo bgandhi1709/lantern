@@ -1,5 +1,7 @@
 # Family data lives in Azure SQL, reached through EF Core, a UnitOfWork and a Family filter
 
+**Amended by D156 (spec #241).** A Check's content is a Cosmos DB document; SQL keeps its keys and step times in `Check` (no status column: the step times are the state), its link to a Concept's progress in `ConceptCheck`, and once Locked one `CheckAnswer` row per answer with Claude's `AssessedAs` and `Confidence` and the Parent's `MarkedAs` only where it was overridden. The result is `COALESCE(MarkedAs, AssessedAs)`, worked out on read. Each Cosmos DB step goes first and is stamped in SQL right after, only while its column is empty. `ConceptProgress.TaughtAt` and its index are dropped (#243).
+
 ADR-0020 put relational data in Azure SQL. This records how (D140, issues #210 to #217). Table Storage goes in the same
 change: the repositories keep their names and contracts and now read and write SQL. Blob keeps files, and Cosmos DB keeps content.
 

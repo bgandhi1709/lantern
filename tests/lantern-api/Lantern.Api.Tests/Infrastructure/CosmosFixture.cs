@@ -14,6 +14,8 @@ public sealed class CosmosFixture : IAsyncLifetime, IDisposable
 
     public Container Content { get; private set; }
 
+    public Container Checks { get; private set; }
+
     public IReadOnlyDictionary<string, string> Settings =>
         new Dictionary<string, string> { ["Cosmos:Endpoint"] = Endpoint, ["Cosmos:Key"] = EmulatorKey };
 
@@ -26,6 +28,7 @@ public sealed class CosmosFixture : IAsyncLifetime, IDisposable
 
         client = new CosmosClient(Endpoint, EmulatorKey, new CosmosClientOptions { ConnectionMode = ConnectionMode.Gateway, LimitToEndpoint = true });
         Content = await CreateContentAsync();
+        Checks = await client.GetDatabase(TestSettings.CosmosDatabase).CreateContainerIfNotExistsAsync(TestSettings.CosmosChecksContainer, "/childId");
     }
 
     public ValueTask DisposeAsync()

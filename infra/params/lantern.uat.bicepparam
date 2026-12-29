@@ -19,7 +19,9 @@ param containers = {
 param cosmos = {
   database: 'lantern'
   contentContainer: 'content'
-  contentThroughput: 1000
+  contentThroughput: 600
+  checksContainer: 'checks'
+  checksThroughput: 400
   contentKeptMinutes: 30
   contentKeptEntries: 2000
 }

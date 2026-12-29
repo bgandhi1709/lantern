@@ -12,6 +12,8 @@ public sealed class ReadProblemCodesTests
     [Theory]
     [InlineData(LanternErrorCode.ContentNotReady, 409, "content-not-ready")]
     [InlineData(LanternErrorCode.InvalidPage, 400, "invalid-page")]
+    [InlineData(LanternErrorCode.CheckNotFound, 404, "check-not-found")]
+    [InlineData(LanternErrorCode.CheckOutOfStep, 409, "check-out-of-step")]
     public async Task TryHandleAsync_ACodeTheReadEndpointsThrow_IsAProblemWithItsWireCode(LanternErrorCode error, int status, string code)
     {
         var context = new DefaultHttpContext();

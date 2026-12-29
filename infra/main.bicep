@@ -19,11 +19,13 @@ param containers {
   ssc: string
 }
 
-@description('Cosmos DB for Board content (spec #204). `content` is partitioned on `/classKey`. Only this template creates them, never the app; the first account in a subscription is free up to 1,000 RU/s and 25 GB.')
+@description('Cosmos DB for Board content (spec #204) and Checks (spec #241). `content` is partitioned on `/classKey`, `checks` on `/childId`. Only this template creates them, never the app; the first account in a subscription is free up to 1,000 RU/s and 25 GB, so the two throughputs add up to 1,000.')
 param cosmos {
   database: string
   contentContainer: string
   contentThroughput: int
+  checksContainer: string
+  checksThroughput: int
   @description('How long the API keeps a Family\'s content after its last use (D143).')
   contentKeptMinutes: int
   @description('The most content entries the API keeps for all Families together (D143).')
@@ -347,6 +349,28 @@ resource cosmosAccount 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' = {
         }
       }
     }
+
+    resource checks 'containers' = {
+      name: cosmos.checksContainer
+      properties: {
+        resource: {
+          id: cosmos.checksContainer
+          partitionKey: {
+            paths: [
+              '/childId'
+            ]
+            kind: 'Hash'
+          }
+          indexingPolicy: {
+            indexingMode: 'none'
+            automatic: false
+          }
+        }
+        options: {
+          throughput: cosmos.checksThroughput
+        }
+      }
+    }
   }
 }
 
@@ -361,6 +385,19 @@ resource apiReadsContent 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignmen
     principalId: identity.properties.principalId
     scope: cosmosAccount.id
   }
+}
+
+resource appsWriteChecks 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments@2024-11-15' = {
+  parent: cosmosAccount
+  name: guid(cosmosAccount.id, identity.id, cosmosBuiltInDataContributorRoleId, cosmos.checksContainer)
+  properties: {
+    roleDefinitionId: cosmosBuiltInDataContributorRoleId
+    principalId: identity.properties.principalId
+    scope: '${cosmosAccount.id}/dbs/${cosmos.database}/colls/${cosmos.checksContainer}'
+  }
+  dependsOn: [
+    cosmosAccount::database::checks
+  ]
 }
 
 resource loaderWritesContent 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments@2024-11-15' = if (!empty(loaderPrincipalId)) {
@@ -428,6 +465,7 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'Cosmos__Endpoint', value: cosmosAccount.properties.documentEndpoint }
             { name: 'Cosmos__Database', value: cosmos.database }
             { name: 'Cosmos__ContentContainer', value: cosmos.contentContainer }
+            { name: 'Cosmos__ChecksContainer', value: cosmos.checksContainer }
             { name: 'Cosmos__ContentKeptMinutes', value: string(cosmos.contentKeptMinutes) }
             { name: 'Cosmos__ContentKeptEntries', value: string(cosmos.contentKeptEntries) }
             { name: 'Broker__Url', secretRef: amqpUrlSecret.name }

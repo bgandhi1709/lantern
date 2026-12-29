@@ -31,6 +31,9 @@
     .card h3 { font-size: 0.875rem; font-weight: 600; }
     .card ul { list-style: none; color: #94a3b8; font-size: 0.75rem; }
     .card li { margin-bottom: 0.375rem; }
+    .section-title { display: flex; align-items: center; gap: 1rem; margin: 3rem 0 0.5rem; }
+    .section-title h2 { font-size: 1.25rem; font-weight: 700; }
+    .section-sub { color: #94a3b8; font-size: 0.8rem; margin: 0 0 1rem 1.75rem; }
     .footer { text-align: center; margin-top: 1.5rem; color: #475569; font-size: 0.75rem; }
     .toolbar { display: flex; gap: 0.5rem; margin-left: auto; flex-shrink: 0; align-items: center; }
     .toolbar-toggle { background: transparent; border: none; color: #475569; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: 0.25rem 0.5rem; border-radius: 0.375rem; transition: color 0.2s, background 0.2s; }
@@ -57,7 +60,7 @@
           <button class="toolbar-toggle" onclick="this.parentElement.classList.toggle('expanded')" title="Export options" aria-label="Export options">⋯</button>
         </div>
       </div>
-      <p class="subtitle">Parent app, API, Functions and three data stores run in UAT; the Check agents are planned · 24 Dec 2026</p>
+      <p class="subtitle">Parent app, API, Functions and three data stores run in UAT; the Check (spec #241) is being built, below · 29 Dec 2026</p>
     </div>
 
     <div class="diagram-container">
@@ -225,8 +228,8 @@
         <rect x="712" y="485" width="132" height="155" rx="6" fill="#0f172a"/>
         <rect x="712" y="485" width="132" height="155" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
         <text x="778" y="503" fill="white" font-size="11" font-weight="600" text-anchor="middle">Cosmos DB</text>
-        <text x="778" y="517" fill="#94a3b8" font-size="8" text-anchor="middle">content container</text>
-        <text x="778" y="529" fill="#94a3b8" font-size="8" text-anchor="middle">by /classKey</text>
+        <text x="778" y="517" fill="#94a3b8" font-size="8" text-anchor="middle">content, checks containers</text>
+        <text x="778" y="529" fill="#94a3b8" font-size="8" text-anchor="middle">/classKey · checks /childId</text>
         <text x="778" y="541" fill="#94a3b8" font-size="8" text-anchor="middle">board · class · book</text>
         <text x="778" y="553" fill="#94a3b8" font-size="8" text-anchor="middle">chapter · plan</text>
         <text x="778" y="565" fill="#94a3b8" font-size="8" text-anchor="middle">one shared copy for</text>
@@ -364,7 +367,270 @@
       </div>
     </div>
 
-    <p class="footer">Lantern • decisions D1–D154 • ADR-0001 to ADR-0021 • updated 24 Dec 2026</p>
+    <div class="section-title">
+      <div class="pulse-dot"></div>
+      <h2>The Check · Concept gear · spec #241</h2>
+    </div>
+    <p class="section-sub">How a Concept Check is written by Claude, answered aloud, marked by Claude and locked by the Parent. Green is built, amber is planned (D156).</p>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1480 1205" role="img" aria-label="The Check, spec 241: sequence across the phone, API, CloudAMQP, Functions, lantern-agents, Claude, Cosmos DB and Azure SQL">
+        <defs>
+          <marker id="check-arrow-built" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#34d399" /></marker>
+          <marker id="check-arrow-planned" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#fbbf24" /></marker>
+          <pattern id="check-grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/></pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#check-grid)" />
+        <text x="12" y="104" fill="#64748b" font-size="8">stories</text>
+        <line x1="175" y1="86" x2="175" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="95" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="95" y="30" width="160" height="56" rx="6" fill="rgba(8, 51, 68, 0.4)" stroke="#22d3ee" stroke-width="1.5"/>
+        <text x="175" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">Parent app</text>
+        <text x="175" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">phone · Expo</text>
+        <line x1="347" y1="86" x2="347" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="267" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="267" y="30" width="160" height="56" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="347" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">Lantern.Api</text>
+        <text x="347" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">ca-lantern-uat</text>
+        <line x1="519" y1="86" x2="519" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="439" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="439" y="30" width="160" height="56" rx="6" fill="rgba(251, 146, 60, 0.15)" stroke="#fb923c" stroke-width="1.5"/>
+        <text x="519" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">CloudAMQP</text>
+        <text x="519" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">LavinMQ</text>
+        <line x1="691" y1="86" x2="691" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="611" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="611" y="30" width="160" height="56" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="691" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">Lantern.Functions</text>
+        <text x="691" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">one Function per queue</text>
+        <line x1="863" y1="86" x2="863" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="783" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="783" y="30" width="160" height="56" rx="6" fill="rgba(6, 78, 59, 0.4)" stroke="#34d399" stroke-width="1.5"/>
+        <text x="863" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">lantern-agents</text>
+        <text x="863" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">Node · no store access</text>
+        <line x1="1035" y1="86" x2="1035" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="955" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="955" y="30" width="160" height="56" rx="6" fill="rgba(120, 53, 15, 0.3)" stroke="#fbbf24" stroke-width="1.5"/>
+        <text x="1035" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">Claude Haiku 5.5</text>
+        <text x="1035" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">Messages API</text>
+        <line x1="1207" y1="86" x2="1207" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="1127" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="1127" y="30" width="160" height="56" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="1207" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">Cosmos DB · checks</text>
+        <text x="1207" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">check:{CheckId} · /childId</text>
+        <line x1="1379" y1="86" x2="1379" y2="1055" stroke="#334155" stroke-width="1" stroke-dasharray="3,4"/>
+        <rect x="1299" y="30" width="160" height="56" rx="6" fill="#0f172a"/>
+        <rect x="1299" y="30" width="160" height="56" rx="6" fill="rgba(76, 29, 149, 0.4)" stroke="#a78bfa" stroke-width="1.5"/>
+        <text x="1379" y="52" fill="white" font-size="11" font-weight="600" text-anchor="middle">Azure SQL</text>
+        <text x="1379" y="68" fill="#94a3b8" font-size="8" text-anchor="middle">Check tables · #243</text>
+        <rect x="10" y="120" width="1460" height="20" rx="4" fill="rgba(30, 41, 59, 0.6)"/>
+        <text x="20" y="134" fill="#e2e8f0" font-size="9" font-weight="600">1 · PREPARE · when the Parent opens a Concept&#x27;s lesson</text>
+        <line x1="179" y1="164" x2="341" y2="164" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="185" y="160" fill="#cbd5e1" font-size="8" text-anchor="start">open the Concept&#x27;s lesson</text>
+        <rect x="12" y="159" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="167" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <line x1="351" y1="191" x2="1373" y2="191" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="863" y="187" fill="#cbd5e1" font-size="8" text-anchor="middle">record opened · ledger row</text>
+        <rect x="12" y="186" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="194" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <line x1="351" y1="218" x2="513" y2="218" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="357" y="214" fill="#cbd5e1" font-size="8" text-anchor="start">publish generate-check</text>
+        <rect x="12" y="213" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="221" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <line x1="523" y1="245" x2="685" y2="245" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="529" y="241" fill="#cbd5e1" font-size="8" text-anchor="start">deliver generate-check</text>
+        <rect x="12" y="240" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="248" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <line x1="695" y1="272" x2="1373" y2="272" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="1035" y="268" fill="#cbd5e1" font-size="8" text-anchor="middle">the Child&#x27;s earlier Checks on the Chapter</text>
+        <rect x="12" y="267" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="275" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <line x1="695" y1="299" x2="1201" y2="299" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="949" y="295" fill="#cbd5e1" font-size="8" text-anchor="middle">their questions · the Concept from content</text>
+        <rect x="12" y="294" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="302" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <line x1="695" y1="326" x2="857" y2="326" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="701" y="322" fill="#cbd5e1" font-size="8" text-anchor="start">generate_check: Class band, Standard, Concept, Q&amp;A, earlier questions</text>
+        <rect x="12" y="321" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="329" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#246</text>
+        <line x1="867" y1="353" x2="1029" y2="353" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="873" y="349" fill="#cbd5e1" font-size="8" text-anchor="start">one structured-output call · cached prefix</text>
+        <rect x="12" y="348" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="356" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#246</text>
+        <line x1="1031" y1="380" x2="869" y2="380" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#check-arrow-planned)"/>
+        <text x="873" y="376" fill="#cbd5e1" font-size="8" text-anchor="start">5 questions · expected answers · Q&amp;A ids</text>
+        <rect x="12" y="375" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="383" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#246</text>
+        <line x1="859" y1="407" x2="697" y2="407" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#check-arrow-planned)"/>
+        <text x="701" y="403" fill="#cbd5e1" font-size="8" text-anchor="start">checked in code: count, Concept ids, no repeats, lengths</text>
+        <rect x="12" y="402" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="410" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#246</text>
+        <line x1="695" y1="434" x2="1201" y2="434" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="949" y="430" fill="#cbd5e1" font-size="8" text-anchor="middle">CREATED · CheckRepository.CreateAsync</text>
+        <rect x="12" y="429" width="30" height="11" rx="3" fill="rgba(6, 78, 59, 0.6)" stroke="#34d399" stroke-width="0.8"/>
+        <text x="27" y="437" fill="#34d399" font-size="7" font-weight="600" text-anchor="middle">#242</text>
+        <rect x="46" y="429" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="437" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <line x1="695" y1="461" x2="1373" y2="461" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="1035" y="457" fill="#cbd5e1" font-size="8" text-anchor="middle">Check.CreatedAt · ConceptCheck row</text>
+        <rect x="12" y="456" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="464" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#243</text>
+        <rect x="46" y="456" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="464" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <rect x="10" y="482" width="1460" height="20" rx="4" fill="rgba(30, 41, 59, 0.6)"/>
+        <text x="20" y="496" fill="#e2e8f0" font-size="9" font-weight="600">2 · ANSWER · at the lesson&#x27;s end</text>
+        <line x1="179" y1="526" x2="341" y2="526" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="185" y="522" fill="#cbd5e1" font-size="8" text-anchor="start">poll the Check: Preparing, then the questions</text>
+        <rect x="12" y="521" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="529" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#249</text>
+        <path d="M 175 547 L 215 547 L 215 559 L 179 559" fill="none" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="223" y="549" fill="#cbd5e1" font-size="8" text-anchor="start">Child answers each aloud · the phone transcribes</text>
+        <rect x="12" y="548" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="556" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#249</text>
+        <line x1="179" y1="580" x2="341" y2="580" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="185" y="576" fill="#cbd5e1" font-size="8" text-anchor="start">send the whole paper once (≤ 1,000 characters an answer)</text>
+        <rect x="12" y="575" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="583" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#249</text>
+        <line x1="351" y1="607" x2="1201" y2="607" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="777" y="603" fill="#cbd5e1" font-size="8" text-anchor="middle">ANSWERED · CheckRepository.AnswerAsync</text>
+        <rect x="12" y="602" width="30" height="11" rx="3" fill="rgba(6, 78, 59, 0.6)" stroke="#34d399" stroke-width="0.8"/>
+        <text x="27" y="610" fill="#34d399" font-size="7" font-weight="600" text-anchor="middle">#242</text>
+        <rect x="46" y="602" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="610" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#249</text>
+        <line x1="351" y1="634" x2="1373" y2="634" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="863" y="630" fill="#cbd5e1" font-size="8" text-anchor="middle">Check.AnsweredAt · ledger row</text>
+        <rect x="12" y="629" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="637" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#243</text>
+        <rect x="46" y="629" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="637" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#249</text>
+        <line x1="351" y1="661" x2="513" y2="661" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="357" y="657" fill="#cbd5e1" font-size="8" text-anchor="start">publish assess-check</text>
+        <rect x="12" y="656" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="664" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#249</text>
+        <rect x="10" y="682" width="1460" height="20" rx="4" fill="rgba(30, 41, 59, 0.6)"/>
+        <text x="20" y="696" fill="#e2e8f0" font-size="9" font-weight="600">3 · ASSESS · in the background</text>
+        <line x1="523" y1="726" x2="685" y2="726" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="529" y="722" fill="#cbd5e1" font-size="8" text-anchor="start">deliver assess-check (retried by the ledger if it fails)</text>
+        <rect x="12" y="721" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="729" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#250</text>
+        <line x1="695" y1="753" x2="857" y2="753" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="701" y="749" fill="#cbd5e1" font-size="8" text-anchor="start">assess_check: questions, expected answers, transcripts</text>
+        <rect x="12" y="748" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="756" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#247</text>
+        <line x1="867" y1="780" x2="1029" y2="780" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="873" y="776" fill="#cbd5e1" font-size="8" text-anchor="start">one structured-output call</text>
+        <rect x="12" y="775" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="783" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#247</text>
+        <line x1="1031" y1="807" x2="869" y2="807" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#check-arrow-planned)"/>
+        <text x="873" y="803" fill="#cbd5e1" font-size="8" text-anchor="start">Right · Wrong · Unclear, with Low · Medium · High</text>
+        <rect x="12" y="802" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="810" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#247</text>
+        <line x1="695" y1="834" x2="1201" y2="834" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="949" y="830" fill="#cbd5e1" font-size="8" text-anchor="middle">ASSESSED · score counted in code</text>
+        <rect x="12" y="829" width="30" height="11" rx="3" fill="rgba(6, 78, 59, 0.6)" stroke="#34d399" stroke-width="0.8"/>
+        <text x="27" y="837" fill="#34d399" font-size="7" font-weight="600" text-anchor="middle">#242</text>
+        <rect x="46" y="829" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="837" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#250</text>
+        <line x1="695" y1="861" x2="1373" y2="861" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="1035" y="857" fill="#cbd5e1" font-size="8" text-anchor="middle">Check.AssessedAt</text>
+        <rect x="12" y="856" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="864" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#243</text>
+        <rect x="46" y="856" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="864" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#250</text>
+        <rect x="10" y="882" width="1460" height="20" rx="4" fill="rgba(30, 41, 59, 0.6)"/>
+        <text x="20" y="896" fill="#e2e8f0" font-size="9" font-weight="600">4 · REVIEW AND LOCK · the Parent has the final word</text>
+        <line x1="179" y1="926" x2="341" y2="926" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="185" y="922" fill="#cbd5e1" font-size="8" text-anchor="start">poll: Assessing, then the marks with expected answers</text>
+        <rect x="12" y="921" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="929" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#251</text>
+        <line x1="179" y1="953" x2="341" y2="953" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="185" y="949" fill="#cbd5e1" font-size="8" text-anchor="start">confirm: overrides, every Unclear made Right or Wrong</text>
+        <rect x="12" y="948" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="956" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#251</text>
+        <line x1="351" y1="980" x2="1201" y2="980" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="777" y="976" fill="#cbd5e1" font-size="8" text-anchor="middle">LOCKED · reviewed section, never changes again</text>
+        <rect x="12" y="975" width="30" height="11" rx="3" fill="rgba(6, 78, 59, 0.6)" stroke="#34d399" stroke-width="0.8"/>
+        <text x="27" y="983" fill="#34d399" font-size="7" font-weight="600" text-anchor="middle">#242</text>
+        <rect x="46" y="975" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="983" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#251</text>
+        <line x1="351" y1="1007" x2="1373" y2="1007" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="863" y="1003" fill="#cbd5e1" font-size="8" text-anchor="middle">Check.LockedAt · one CheckAnswer row per answer</text>
+        <rect x="12" y="1002" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="1010" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#243</text>
+        <rect x="46" y="1002" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="61" y="1010" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#251</text>
+        <line x1="343" y1="1034" x2="181" y2="1034" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#check-arrow-planned)"/>
+        <text x="185" y="1030" fill="#cbd5e1" font-size="8" text-anchor="start">Concept score · the next Concept opens</text>
+        <rect x="12" y="1029" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/>
+        <text x="27" y="1037" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#251</text>
+        <text x="20" y="1079" fill="white" font-size="10" font-weight="600">Legend</text>
+        <line x1="20" y1="1095" x2="50" y2="1095" stroke="#34d399" stroke-width="1.2" marker-end="url(#check-arrow-built)"/>
+        <text x="58" y="1098" fill="#94a3b8" font-size="8">built</text>
+        <line x1="110" y1="1095" x2="140" y2="1095" stroke="#fbbf24" stroke-width="1.2" marker-end="url(#check-arrow-planned)"/>
+        <text x="148" y="1098" fill="#94a3b8" font-size="8">planned (its caller or the whole step)</text>
+        <line x1="340" y1="1095" x2="370" y2="1095" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="378" y="1098" fill="#94a3b8" font-size="8">a reply</text>
+        <rect x="440" y="1089" width="30" height="11" rx="3" fill="rgba(6, 78, 59, 0.6)" stroke="#34d399" stroke-width="0.8"/><text x="455" y="1097" fill="#34d399" font-size="7" font-weight="600" text-anchor="middle">#242</text>
+        <rect x="474" y="1089" width="30" height="11" rx="3" fill="rgba(120, 53, 15, 0.5)" stroke="#fbbf24" stroke-width="0.8"/><text x="489" y="1097" fill="#fbbf24" font-size="7" font-weight="600" text-anchor="middle">#248</text>
+        <text x="512" y="1098" fill="#94a3b8" font-size="8">the stories that build a step: green is merged or in review, amber is to come</text>
+        <text x="20" y="1125" fill="#64748b" font-size="8">Every step writes Cosmos DB first, then stamps SQL only while its column is empty, so a retry finishes the SQL part alone. A repeat of the step a Check is at changes nothing; an earlier or later step is refused (D156).</text>
+        <text x="20" y="1141" fill="#64748b" font-size="8">Claude never sees or returns a Child or Family id. The eval set (#245) measures both operations before release, run on demand with an approved budget, never in CI.</text>
+        <text x="20" y="1157" fill="#64748b" font-size="8">Re-checks run the same four steps; only the prompt differs. The Plan gear and the Chapter gear (#239) reuse this Check and add only their link table.</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot violet"></div>
+          <h3>Four steps, one document</h3>
+        </div>
+        <ul>
+          <li>• Created → Answered → Assessed → Locked, for every Check and re-check</li>
+          <li>• One Cosmos DB document per Check, check:{CheckId}, in checks by /childId, read by id only, no index</li>
+          <li>• Each step adds its section and replaces the document with its ETag; a Locked Check never changes</li>
+          <li>• SQL keeps keys and step times; CheckAnswer rows only once Locked; no JSON, no status column</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot amber"></div>
+          <h3>Claude's two operations</h3>
+        </div>
+        <ul>
+          <li>• generate_check and assess_check, one structured-output call each on claude-haiku-5-5</li>
+          <li>• Functions sends everything a call needs; lantern-agents reads and writes no store</li>
+          <li>• Counts, Concept ids, repeats and lengths are checked in code after each call</li>
+          <li>• About Rs 0.11 to write and Rs 0.08 to mark a Concept Check at list price</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot cyan"></div>
+          <h3>The Parent and the Child</h3>
+        </div>
+        <ul>
+          <li>• The questions are ready by the lesson's end; the screen shows Preparing until then</li>
+          <li>• The Child answers aloud; only the transcript leaves the phone, never audio</li>
+          <li>• The Parent sees each expected answer, changes any mark and resolves every Unclear</li>
+          <li>• The next Concept opens only once its Concept Check is Locked</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-dot emerald"></div>
+          <h3>Stories · milestone Pilot - Check</h3>
+        </div>
+        <ul>
+          <li>• #242 checks container and CheckRepository: in review (PR #254)</li>
+          <li>• #243 SQL: Check, ConceptCheck, CheckAnswer · #244 lantern-agents service</li>
+          <li>• #245 eval set · #246 generate_check · #247 assess_check</li>
+          <li>• #248 generate-check action · #249 answer paper · #250 assess-check action</li>
+          <li>• #251 review and lock: the next Concept opens</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="footer">Lantern • decisions D1–D156 • ADR-0001 to ADR-0021 • updated 29 Dec 2026</p>
   </div>
 
   <script>

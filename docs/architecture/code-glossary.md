@@ -134,6 +134,8 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 
 **Store contract** (`I{Noun}Store`, `Repository/`): the same for Blob storage (`IWorkspaceStore`, `IBoardMediaStore`).
 
+**Check repository contract** (`ICheckRepository`, `Repository/`): a Check through its four steps. `GetAsync(childId, checkId)` returns the `CheckPaper`; `CreateAsync`, `AnswerAsync`, `AssessAsync` and `LockAsync` each write one step's section and return the `CheckPaper`, and a repeat changes nothing (D156).
+
 **Content repository contract** (`IContentRepository`, `Repository/`): the reads of a Board's shared content in Cosmos DB. `ClassAsync(familyId, board, classLevel)` returns the Class manifest of the class document, and throws `ContentNotReady` when the Class is not loaded. `PlanAsync(familyId, board, classLevel, chapterId)` joins the `plan:` and `chapter:` documents into the Plan's Concepts (`IReadOnlyList<ChapterPlan.PlanConcept>`), and throws `PlanNotFound` when the Chapter has no Plan (D141, D143). `ForgetFamily(familyId)` drops everything kept for the Family, on Family erase.
 
 **Calculator** (`I{Noun}Calculator` / `{Noun}Calculator`, `Service/`)
@@ -159,7 +161,7 @@ HTTP ─▶ Controller ─▶ (Interactor) ─▶ Service ─▶ Repository / St
 **Layout** (`ContentLayout`, `Lantern.Core/Storage/`) **(tested: pinned; the only code that names Workspace and master paths)**
 - Meaning: the Workspace prefixes (`{familyId}/`, `{familyId}/{childId}/`), the Board master names the local stack reads
   (`refined/`, `manifest/class-N.json`), the Class manifest schema id, and the class key and id of a class document in Cosmos
-  DB (`cbse-3`, `class:cbse-3`). They are
+  DB (`cbse-3`, `class:cbse-3`), and the id of a Check document (`check:{CheckId}`). They are
   a contract with the content in the Board containers and with what is already stored, so they are not settings (D36). They live in
   `content-layout.json` beside the class, embedded in `Lantern.Core` and read once by `ContentLayout.Load(IJsonService)`, which refuses a
   missing or empty name (D144), instead of as literals in the store.
@@ -213,16 +215,32 @@ constant, so every enum lives in `Lantern.Core.Constants`. Never a static class 
 - Registered scoped in `RepositoryModule`, plus a forward from `IRepositoryBase<{Noun}>`.
 - Example: `ChildRepository` (the limit of six under a lock on the Family row), `FamilyRepository` (registration in one transaction).
 
-**Content repository** (`ContentRepository`, no base class) **(tested: the only Cosmos DB client holder)**
+**Content repository** (`ContentRepository`, no base class) **(tested: the only `CosmosClient` holder; it and the Check repository are the only `Container` holders)**
 - Meaning: reads the `content` container by id and partition, never by query, with the stream API, and deserializes through
   `IJsonService`. It refuses a document with no manifest, an unknown schema or counts that do not match. It keeps each Class manifest
   and Plan it found per Family in its own size-limited `MemoryCache` (D143): half the Class's Chapters per Family, most
   recently opened first (`FamilyCache`), dropped after the keep time unused (`Cosmos:ContentKeptMinutes`) or when the Family is erased, at most `Cosmos:ContentKeptEntries` entries in all; content not found is read again next time. Registered scoped in
   `RepositoryModule` over the singleton `CosmosClient`, which signs in with the managed identity, or with the emulator key when `Cosmos:Key` is set.
 
+**Check repository** (`CheckRepository`, no base class) **(tested: the only holder of the `checks` container)**
+- Meaning: stores a Check through its four steps (D156). It holds the `checks` `Container`, partitioned on `/childId`, and
+  reads a `check:{CheckId}` document (`ContentLayout.CheckDocumentId`) by id within its Child's partition, never by query.
+  `CreateAsync` creates the document with its `created` section; `AnswerAsync`, `AssessAsync` and `LockAsync` each add their
+  section when the document is at the step before, replacing it with its ETag. Every write returns the `CheckPaper`, mapped
+  by `IMapper`. A repeat of the step the document is already at changes nothing and returns it as stored; an earlier step,
+  a later one, or a write that loses on its ETag throws `CheckOutOfStep`; an id not in the Child's partition throws
+  `CheckNotFound`. The step is read from the sections present (`CheckPaper.Step`). Registered scoped in `RepositoryModule`
+  over the singleton `CosmosClient`, with the container named by `Cosmos:ChecksContainer`. #243 adds the SQL stamps to this
+  class, so the order "Cosmos DB first, then SQL" lives in one place.
+
+**Cosmos document reader** (`CosmosDocumentReader.ReadDocumentAsync<T>`, internal static) and **Stored document**
+(`StoredDocument<T>`): the one point read both Cosmos DB repositories use. It reads a document by id and partition with the
+stream API, deserializes it through `IJsonService`, and returns it with its ETag, or null when it is not there; each
+repository decides what a missing document means.
+
 **Document** (`{Kind}Document`, `Documents/`, internal)
 - Meaning: the stored shape of a Cosmos DB document, the counterpart of an Entity. It holds only the fields the repository
-  reads (`ClassDocument.Manifest`). Example: `ClassDocument`, `PlanDocument`, `ChapterDocument`. A part of a document is a
+  reads (`ClassDocument.Manifest`). Example: `ClassDocument`, `PlanDocument`, `ChapterDocument`, and `CheckDocument`, the one the apps write. A part of a document is a
   `{Noun}File` class nested inside its document, named for the content file it was loaded from
   (`PlanDocument.PlanConceptFile`, `ChapterDocument.RefinedConceptFile`, `ChapterDocument.QaFile`), so each document is one file.
   A model or API model made only of parts of one Plan nests them the same way (`ChapterPlan.PlanConcept`,
