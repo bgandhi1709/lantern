@@ -1,39 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useRef } from 'react';
 
+import { markProgressChanged } from '../shared/progress';
 import { useSubmit } from '../shared/submit';
-import { fetchPlanProgress, startPlan } from './planApi';
+import { startPlan } from './planApi';
+import type { PlanProgress } from './planApi';
 
-export type StartStatus = 'unknown' | 'not-started' | 'starting' | 'failed' | 'started';
-
-export function usePlanStart(childId: string, chapterId: string, onStarted: () => void) {
-  const [started, setStarted] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const request = new AbortController();
-    fetchPlanProgress(childId, chapterId, request.signal)
-      .then((progress) => {
-        if (!request.signal.aborted) setStarted(progress.started);
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setStarted(false);
-      });
-    return () => request.abort();
-  }, [childId, chapterId]);
-
-  const { submitting, failure, submit, isBusy } = useSubmit(
-    (planId: string) => startPlan(childId, chapterId, planId),
-    () => {
-      setStarted(true);
-      onStarted();
+export function usePlanStart(
+  childId: string,
+  chapterId: string,
+  onStarted: (progress: PlanProgress) => void,
+) {
+  const started = useRef<PlanProgress | null>(null);
+  const { submit, submitting, failure, isBusy } = useSubmit(
+    async (planId: string) => {
+      started.current = await startPlan(childId, chapterId, planId);
+      markProgressChanged();
     },
+    () => {
+      if (started.current) onStarted(started.current);
+    },
+    'stays',
   );
 
-  const status = (): StartStatus => {
-    if (started === null) return 'unknown';
-    if (started) return 'started';
-    if (submitting) return 'starting';
-    return failure ? 'failed' : 'not-started';
-  };
-
-  return { startStatus: status(), start: submit, isStarting: isBusy };
+  return { start: submit, starting: submitting, startFailed: failure !== null, isStarting: isBusy };
 }

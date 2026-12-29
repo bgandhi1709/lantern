@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 
 import { LookProvider } from '../shared/theme';
 
-import { LONG_PLAN, SHARING_PLAN } from '../test/planFixtures';
+import { LONG_PLAN, SHARING_PLAN, planProgress } from '../test/planFixtures';
 import { PlanView } from './PlanView';
 
 const AARYA = { id: 'aarya', name: 'Aarya', classLevel: 6 };
@@ -14,6 +14,7 @@ const meta = {
   args: {
     status: 'ready',
     plan: SHARING_PLAN,
+    progress: planProgress(false),
     activeChild: AARYA,
     switcherChildren: [AARYA, { id: 'rohan', name: 'Rohan', classLevel: 3 }],
     sheetOpen: false,
@@ -35,7 +36,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
-export const Started: Story = { args: { startStatus: 'started' } };
+export const Started: Story = { args: { startStatus: 'started', progress: planProgress(true) } };
+export const ConceptOneChecked: Story = {
+  args: { startStatus: 'started', progress: planProgress(true, 1) },
+};
+export const EveryConceptChecked: Story = {
+  args: { startStatus: 'started', progress: planProgress(true, 3) },
+};
+export const ProgressUnknown: Story = { args: { progress: null } };
 export const Loading: Story = { args: { status: 'loading', plan: null } };
 export const Failed: Story = { args: { status: 'failed', plan: null } };
 export const NoPlan: Story = { args: { status: 'no-plan', plan: null } };

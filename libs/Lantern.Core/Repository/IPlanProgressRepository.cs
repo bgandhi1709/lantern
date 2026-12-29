@@ -10,4 +10,13 @@ public interface IPlanProgressRepository : IProgressRepository<PlanProgress>
         IReadOnlyCollection<string> chapterIds,
         CancellationToken cancellationToken
     );
+
+    Task<IReadOnlyList<AttemptProgress>> AttemptSummariesAsync(
+        Guid familyId,
+        Guid childId,
+        IReadOnlyCollection<string> chapterIds,
+        CancellationToken cancellationToken
+    );
+
+    Task ConceptOpenedAsync(Guid familyId, ConceptKey concept, CancellationToken cancellationToken);
 }

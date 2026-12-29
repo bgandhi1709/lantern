@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { tapped } from '../shared/analytics';
 import { PlanView } from './PlanView';
 import { usePlan } from './usePlan';
-import { usePlanStart } from './usePlanStart';
+import { usePlanProgress } from './usePlanProgress';
 
 type Props = {
   childId: string;
@@ -18,7 +18,11 @@ export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props)
     const first = plan.plan?.concepts[0];
     if (first) onOpenConcept(first.conceptId);
   };
-  const { startStatus, start, isStarting } = usePlanStart(childId, chapterId, openFirstConcept);
+  const { progress, startStatus, start, isStarting } = usePlanProgress(
+    childId,
+    chapterId,
+    openFirstConcept,
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [switchFailed, setSwitchFailed] = useState(false);
   const switching = useRef(false);
@@ -42,6 +46,7 @@ export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props)
     <PlanView
       status={plan.status}
       plan={plan.plan}
+      progress={progress}
       activeChild={plan.activeChild}
       switcherChildren={plan.children}
       sheetOpen={sheetOpen}
@@ -49,7 +54,9 @@ export function PlanScreen({ childId, chapterId, onBack, onOpenConcept }: Props)
       onStart={tapped('start-plan', () => {
         if (plan.plan) start(plan.plan.planId);
       })}
-      onContinue={tapped('continue-plan', openFirstConcept)}
+      onContinue={tapped('continue-plan', () => {
+        if (progress?.currentConceptId) onOpenConcept(progress.currentConceptId);
+      })}
       onBack={() => {
         if (!isStarting()) onBack();
       }}

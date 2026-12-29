@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { api } from '../shared/api';
 import { planProgressPath } from '../shared/api/paths';
-import { CHAPTER_STATES } from './chaptersApi';
+import { CHAPTER_ACTIONS, CHAPTER_STATES } from './chaptersApi';
 
 export const ATTEMPTS_PAGE_SIZE = 10;
 
@@ -14,9 +14,10 @@ const ChapterHistory = z.object({
     subjectId: z.string(),
     subjectName: z.string(),
     state: z.enum(CHAPTER_STATES),
+    action: z.enum(CHAPTER_ACTIONS),
     attemptCount: z.number().int(),
     checkCount: z.number().int(),
-    conceptsDone: z.number().int().nullable(),
+    conceptsChecked: z.number().int(),
     conceptCount: z.number().int().nullable(),
   }),
   items: z.array(
@@ -24,7 +25,7 @@ const ChapterHistory = z.object({
       attemptNumber: z.number().int(),
       plannedAt: z.string(),
       state: z.enum(CHAPTER_STATES),
-      conceptsDone: z.number().int(),
+      conceptsChecked: z.number().int(),
       conceptCount: z.number().int(),
       checks: z.array(
         z.object({

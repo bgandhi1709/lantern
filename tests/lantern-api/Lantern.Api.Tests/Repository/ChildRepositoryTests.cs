@@ -176,7 +176,7 @@ public sealed class ChildRepositoryTests(SqlFixture sql) : IDisposable
         foreach (var child in new[] { gone, sibling })
         {
             await seed.StartAsync(child.ChildId, "chapter-1", DateTimeOffset.UtcNow);
-            await seed.TaughtAsync(child.ChildId, "chapter-1", DateTimeOffset.UtcNow, "c1");
+            await seed.OpenedAsync(child.ChildId, "chapter-1", DateTimeOffset.UtcNow, "c1");
         }
 
         await harness.ChildRepository().RemoveAsync(family.FamilyId, gone.ChildId, CancellationToken.None);

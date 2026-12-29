@@ -9,7 +9,6 @@ import type { ChapterState } from './chaptersApi';
 const CHIP: Record<ChapterState, { box: string; label: string }> = {
   'not-started': { box: 'bg-track', label: 'text-ink' },
   planned: { box: 'border border-primary bg-tile', label: 'text-primary-deep' },
-  taught: { box: 'border border-warning bg-card', label: 'text-warning' },
   checked: { box: 'bg-primary', label: 'text-on-primary' },
 };
 
@@ -32,7 +31,7 @@ export function AttemptCard({ attempt }: { attempt: Attempt }) {
         </View>
       </View>
       <Text className="lantern-hint">
-        {strings.chapters.conceptsDone(attempt.conceptsDone, attempt.conceptCount)}
+        {strings.chapters.conceptsChecked(attempt.conceptsChecked, attempt.conceptCount)}
       </Text>
       {attempt.checks.length === 0 ? (
         <Text className="lantern-hint">{text.noCheck}</Text>

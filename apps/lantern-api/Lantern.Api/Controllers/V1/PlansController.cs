@@ -3,7 +3,6 @@ using Lantern.Api.Configuration;
 using Lantern.Api.Models;
 using Lantern.Base.Services;
 using Lantern.Core.Constants;
-using Lantern.Core.Models;
 using MapsterMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +17,7 @@ namespace Lantern.Api.Controllers.V1;
 [EnableRateLimiting(RateLimits.Children)]
 public sealed class PlansController(
     ISubjectService subjects,
-    [FromKeyedServices(ProgressKind.Plan)] IProgressService<PlanProgress> progress,
+    [FromKeyedServices(ProgressKind.Plan)] IPlanProgressService progress,
     IMapper mapper
 ) : ControllerBase
 {
@@ -41,6 +40,10 @@ public sealed class PlansController(
     [RequestSizeLimit(1024)]
     public async Task<ActionResult<PlanProgressModel>> Start(Guid childId, string chapterId, PlanStartRequest request, CancellationToken cancellationToken) =>
         Ok(mapper.Map<PlanProgressModel>(await progress.StartAsync(childId, chapterId, request.PlanId, cancellationToken)));
+
+    [HttpPost("plan/progress/concepts/{conceptId:maxlength(64)}/opened")]
+    public async Task<ActionResult<PlanProgressModel>> ConceptOpened(Guid childId, string chapterId, string conceptId, CancellationToken cancellationToken) =>
+        Ok(mapper.Map<PlanProgressModel>(await progress.ConceptOpenedAsync(childId, chapterId, conceptId, cancellationToken)));
 
     [HttpGet("concepts/{conceptId:maxlength(64)}/video")]
     public Task<IActionResult> Video(Guid childId, string chapterId, string conceptId, CancellationToken cancellationToken) =>

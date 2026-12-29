@@ -14,9 +14,11 @@ public sealed class ChapterModel
 
     public ChapterState State { get; set; }
 
+    public ChapterAction Action { get; set; }
+
     public int AttemptCount { get; set; }
 
-    public int? ConceptsDone { get; set; }
+    public int ConceptsChecked { get; set; }
 
     public int? ConceptCount { get; set; }
 }

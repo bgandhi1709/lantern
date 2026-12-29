@@ -1,25 +1,13 @@
 import { Text, View } from 'react-native';
 
 import { useStrings } from '../shared/i18n';
-import type { ChapterState, SubjectProgress } from './chaptersApi';
-
-const SEGMENT: Record<ChapterState, string> = {
-  checked: 'bg-primary',
-  taught: 'bg-warning',
-  planned: 'border border-primary bg-tile',
-  'not-started': 'bg-track',
-};
+import { ConceptBar } from '../shared/ui/ConceptBar';
+import type { SubjectProgress } from './chaptersApi';
 
 type Props = { subjectName: string; childName: string; progress: SubjectProgress };
 
 export function ChaptersSummaryCard({ subjectName, childName, progress }: Props) {
   const text = useStrings().home.chapters;
-  const legend: [ChapterState, string, number][] = [
-    ['checked', text.legend.checked(progress.checked), progress.checked],
-    ['taught', text.legend.taught(progress.taught), progress.taught],
-    ['planned', text.legend.planned(progress.planned), progress.planned],
-    ['not-started', text.legend.notStarted(progress.notStarted), progress.notStarted],
-  ];
 
   return (
     <View className="gap-2.5 lantern-card px-4 py-3.5">
@@ -28,27 +16,15 @@ export function ChaptersSummaryCard({ subjectName, childName, progress }: Props)
           {text.summaryTitle(subjectName, childName)}
         </Text>
         <Text className="lantern-chapter-meta">
-          {text.checkedOf(progress.checked, progress.states.length)}
+          {text.completeOf(progress.chaptersComplete, progress.chapterCount)}
         </Text>
       </View>
-      <View importantForAccessibility="no-hide-descendants" className="flex-row gap-0.5">
-        {progress.states.map((state, index) => (
-          <View key={index} className={`h-2 flex-1 rounded-full ${SEGMENT[state]}`} />
-        ))}
-      </View>
-      <View className="flex-row flex-wrap gap-x-3.5 gap-y-1">
-        {legend
-          .filter(([, , count]) => count > 0)
-          .map(([state, label]) => (
-            <View key={state} className="flex-row items-center gap-1.5">
-              <View
-                importantForAccessibility="no-hide-descendants"
-                className={`size-2.5 rounded-full ${SEGMENT[state]}`}
-              />
-              <Text className="lantern-footnote">{label}</Text>
-            </View>
-          ))}
-      </View>
+      {progress.conceptCount > 0 ? (
+        <>
+          <ConceptBar checked={progress.conceptsChecked} total={progress.conceptCount} />
+          <Text className="lantern-footnote">{text.countedInConcepts}</Text>
+        </>
+      ) : null}
     </View>
   );
 }

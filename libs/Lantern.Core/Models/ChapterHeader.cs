@@ -7,17 +7,19 @@ public sealed class ChapterHeader
     public ChapterHeader(ChapterPlace place, ChapterProgress progress)
     {
         ArgumentNullException.ThrowIfNull(place);
+        ArgumentNullException.ThrowIfNull(progress);
 
         ChapterId = place.Chapter.ChapterId;
         Number = place.Number;
         Title = place.Chapter.Title;
         SubjectId = place.SubjectId;
         SubjectName = place.SubjectName;
-        State = progress?.State ?? ChapterState.NotStarted;
-        AttemptCount = progress?.AttemptCount ?? 0;
-        CheckCount = progress?.CheckCount ?? 0;
-        ConceptsDone = progress?.ConceptsDone;
-        ConceptCount = progress?.ConceptCount;
+        State = progress.State;
+        Action = progress.Action;
+        AttemptCount = progress.AttemptCount;
+        CheckCount = progress.CheckCount;
+        ConceptsChecked = progress.ConceptsChecked;
+        ConceptCount = progress.ConceptCount;
     }
 
     public string ChapterId { get; }
@@ -32,11 +34,13 @@ public sealed class ChapterHeader
 
     public ChapterState State { get; }
 
+    public ChapterAction Action { get; }
+
     public int AttemptCount { get; }
 
     public int CheckCount { get; }
 
-    public int? ConceptsDone { get; }
+    public int ConceptsChecked { get; }
 
     public int? ConceptCount { get; }
 }

@@ -26,11 +26,11 @@ internal sealed class ProgressSeed(SqlProbe sql)
         await context.SaveChangesAsync();
     }
 
-    public async Task TaughtAsync(Guid childId, string chapterId, DateTimeOffset at, params string[] conceptIds)
+    public async Task OpenedAsync(Guid childId, string chapterId, DateTimeOffset at, params string[] conceptIds)
     {
         await using var context = sql.Context();
         var attempt = await LatestAsync(context, childId, chapterId);
-        context.AddRange(conceptIds.Select(id => Concept(attempt, id, at, at)));
+        context.AddRange(conceptIds.Select(id => Concept(attempt, id, at)));
         await context.SaveChangesAsync();
     }
 
@@ -43,7 +43,7 @@ internal sealed class ProgressSeed(SqlProbe sql)
         {
             if (await context.Set<ConceptProgressEntity>().FindAsync(childId, attempt.PlanId, attempt.AttemptNumber, concept.Key) is null)
             {
-                context.Add(Concept(attempt, concept.Key, at, null));
+                context.Add(Concept(attempt, concept.Key, at));
                 await context.SaveChangesAsync();
             }
 
@@ -63,7 +63,7 @@ internal sealed class ProgressSeed(SqlProbe sql)
         await context.SaveChangesAsync();
     }
 
-    private static ConceptProgressEntity Concept(AttemptProgressEntity attempt, string conceptId, DateTimeOffset at, DateTimeOffset? taughtAt) =>
+    private static ConceptProgressEntity Concept(AttemptProgressEntity attempt, string conceptId, DateTimeOffset at) =>
         new()
         {
             ChildId = attempt.ChildId,
@@ -72,7 +72,6 @@ internal sealed class ProgressSeed(SqlProbe sql)
             ConceptId = conceptId,
             OpenedAt = at,
             LastOpenedAt = at,
-            TaughtAt = taughtAt,
         };
 
     private static async Task<AttemptProgressEntity> LatestAsync(LanternContext context, Guid childId, string chapterId)

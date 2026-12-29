@@ -98,8 +98,8 @@ export function createApiClient({
     source,
     get: <T>(path: string, schema: z.ZodType<T>, cancel?: AbortSignal) =>
       request('GET', path, schema, undefined, undefined, cancel),
-    post: <T>(path: string, schema: z.ZodType<T>, body: unknown) =>
-      request('POST', path, schema, body),
+    post: <T>(path: string, schema: z.ZodType<T>, body?: unknown, cancel?: AbortSignal) =>
+      request('POST', path, schema, body, undefined, cancel),
     put: <T>(path: string, schema: z.ZodType<T>, body: unknown) =>
       request('PUT', path, schema, body),
     delete: <T>(path: string, schema: z.ZodType<T>, headers?: ExtraHeaders) =>

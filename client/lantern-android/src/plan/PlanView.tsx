@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 
 import { ChildPill, ChildSheet } from '../home';
@@ -7,15 +8,16 @@ import { ErrorText } from '../shared/ui/ErrorText';
 import { TopBar } from '../shared/ui/TopBar';
 import { ConceptRow } from './ConceptRow';
 import { PlanChapterCard } from './PlanChapterCard';
-import type { ChapterPlan } from './planApi';
+import type { ChapterPlan, PlanConcept, PlanProgress } from './planApi';
 import { PlanStatusView } from './PlanStatusView';
 import { StartFooter } from './StartFooter';
 import type { PlanStatus } from './usePlanRequest';
-import type { StartStatus } from './usePlanStart';
+import type { StartStatus } from './usePlanProgress';
 
 type Props = {
   status: PlanStatus;
   plan: ChapterPlan | null;
+  progress: PlanProgress | null;
   activeChild: HomeChild | null;
   switcherChildren: HomeChild[];
   sheetOpen: boolean;
@@ -32,8 +34,25 @@ type Props = {
 };
 
 export function PlanView(props: Props) {
-  const { plan, activeChild } = props;
+  const { plan, progress, activeChild } = props;
   const text = useStrings().plan;
+  const current = plan?.concepts.find(
+    (concept) => concept.conceptId === progress?.currentConceptId,
+  );
+
+  const stages = useMemo(
+    () => new Map((progress?.concepts ?? []).map((stage) => [stage.conceptId, stage])),
+    [progress],
+  );
+
+  const renderConcept = (concept: PlanConcept) => (
+    <ConceptRow
+      concept={concept}
+      stage={stages.get(concept.conceptId) ?? null}
+      current={concept === current}
+      onOpen={() => props.onOpenConcept(concept.conceptId)}
+    />
+  );
 
   return (
     <View className="flex-1 bg-ground pt-safe">
@@ -45,14 +64,12 @@ export function PlanView(props: Props) {
         testID="plan-list"
         data={props.status === 'ready' && plan ? plan.concepts : []}
         keyExtractor={(concept) => concept.conceptId}
-        renderItem={({ item }) => (
-          <ConceptRow concept={item} onOpen={() => props.onOpenConcept(item.conceptId)} />
-        )}
+        renderItem={({ item }) => renderConcept(item)}
         ItemSeparatorComponent={() => <View className="h-2" />}
         ListHeaderComponent={
           props.status === 'ready' && plan ? (
             <View className="gap-4 pb-3">
-              <PlanChapterCard plan={plan} />
+              <PlanChapterCard plan={plan} progress={progress} />
               <Text accessibilityRole="header" className="lantern-label">
                 {text.inBookOrder}
               </Text>
@@ -65,6 +82,7 @@ export function PlanView(props: Props) {
       {props.status === 'ready' && plan && props.startStatus !== 'unknown' ? (
         <StartFooter
           status={props.startStatus}
+          continueLabel={current ? text.start.continueWith(current.number) : null}
           onStart={props.onStart}
           onContinue={props.onContinue}
         />

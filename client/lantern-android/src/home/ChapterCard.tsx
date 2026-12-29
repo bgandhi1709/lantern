@@ -1,8 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { useStrings } from '../shared/i18n';
-import { stateLine } from './chapterLabels';
-import { ChapterStateTracker } from './ChapterStateTracker';
+import { ConceptBar } from '../shared/ui/ConceptBar';
+import { stateLine, stateLineWithCount } from './chapterLabels';
 import type { Chapter } from './chaptersApi';
 import { HistoryIcon } from './homeIcons';
 
@@ -11,15 +11,16 @@ type Props = { chapter: Chapter; onOpenPlan: () => void; onOpenHistory: () => vo
 export function ChapterCard({ chapter, onOpenPlan, onOpenHistory }: Props) {
   const text = useStrings().home.chapters;
   const line = stateLine(text, chapter);
-  const action = text.openPlan;
+  const spoken = stateLineWithCount(text, chapter);
+  const action = text.actions[chapter.action];
   const attempts = text.attempts(chapter.attemptCount);
-  const outlined = chapter.state === 'checked';
+  const outlined = chapter.action === 'open-plan';
 
   return (
     <View className="overflow-hidden lantern-card">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${chapter.title}, ${line}. ${action}`}
+        accessibilityLabel={`${chapter.title}, ${spoken}. ${action}`}
         onPress={onOpenPlan}
         className="gap-3 px-4 py-3.5"
       >
@@ -39,7 +40,11 @@ export function ChapterCard({ chapter, onOpenPlan, onOpenHistory }: Props) {
           </View>
         </View>
         <View className="flex-row items-center gap-3">
-          <ChapterStateTracker state={chapter.state} />
+          <View className="flex-1">
+            {chapter.conceptCount === null ? null : (
+              <ConceptBar checked={chapter.conceptsChecked} total={chapter.conceptCount} />
+            )}
+          </View>
           <View
             className={`min-h-12 min-w-26 items-center justify-center rounded-control border-2 border-primary px-4 ${outlined ? 'bg-card' : 'bg-primary'}`}
           >

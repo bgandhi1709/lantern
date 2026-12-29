@@ -17,10 +17,15 @@ type Story = StoryObj<typeof meta>;
 export const NotStarted: Story = {};
 export const Planned: Story = { args: { chapter: SCIENCE_CHAPTERS[1] } };
 export const SecondAttempt: Story = {
-  args: { chapter: { ...SCIENCE_CHAPTERS[1], attemptCount: 2, conceptsDone: 2, conceptCount: 5 } },
+  args: {
+    chapter: { ...SCIENCE_CHAPTERS[1], attemptCount: 2, conceptsChecked: 2, conceptCount: 5 },
+  },
 };
-export const Taught: Story = {
-  args: { chapter: { ...SCIENCE_CHAPTERS[1], state: 'taught', conceptsDone: 4 } },
+export const SomeChecked: Story = {
+  args: { chapter: { ...SCIENCE_CHAPTERS[1], conceptsChecked: 2 } },
+};
+export const NoConceptCount: Story = {
+  args: { chapter: { ...SCIENCE_CHAPTERS[2], conceptCount: null } },
 };
 export const Checked: Story = { args: { chapter: SCIENCE_CHAPTERS[0] } };
 export const LongTitle: Story = {

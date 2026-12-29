@@ -67,8 +67,9 @@ const longList = (count: number): FakeChapter[] =>
     title: `Environment topic ${index + 1}`,
     summary: 'About our surroundings.',
     state: 'not-started',
+    action: 'plan',
     attemptCount: 0,
-    conceptsDone: null,
+    conceptsChecked: 0,
     conceptCount: null,
   }));
 
@@ -102,23 +103,25 @@ describe('Chapters', () => {
     ).toBeOnTheScreen();
   });
 
-  it('says where each Chapter stands and offers Open Plan whatever its state', async () => {
+  it('says where each Chapter stands and offers Plan, Continue or Open Plan by its progress', async () => {
     await openChapters(AARYA, 'mathematics');
 
     expect(
       screen.getByRole('button', { name: 'Patterns in Mathematics, Checked. Open Plan' }),
     ).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: 'Lines and Angles, Taught. Open Plan' }),
-    ).toBeOnTheScreen();
-    expect(
       screen.getByRole('button', {
-        name: 'Number Play, Planned · Attempt 2 · 2 of 5 Concepts done. Open Plan',
+        name: 'Lines and Angles, Planned · 0 of 5 Concepts checked. Continue',
       }),
     ).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
-        name: 'Data Handling and Presentation, Not started. Open Plan',
+        name: 'Number Play, Planned · Attempt 2 · 2 of 5 Concepts checked. Continue',
+      }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', {
+        name: 'Data Handling and Presentation, Not started. Plan',
       }),
     ).toBeOnTheScreen();
   });
@@ -126,20 +129,18 @@ describe('Chapters', () => {
   it('opens the Plan of the tapped Chapter for the active Child, whatever its state', async () => {
     const { user } = await openChapters(AARYA, 'mathematics');
 
-    await user.press(screen.getByRole('button', { name: /^Lines and Angles, Taught.*Open Plan$/ }));
+    await user.press(screen.getByRole('button', { name: /^Lines and Angles, Planned.*Continue$/ }));
 
     expect(onOpenPlan).toHaveBeenCalledTimes(1);
     expect(onOpenPlan).toHaveBeenCalledWith(AARYA, expect.any(String));
   });
 
-  it('counts the Subject’s Chapters by state in a card at the top', async () => {
+  it('counts the Subject’s checked Concepts and its complete Chapters, in a card at the top', async () => {
     await openChapters(AARYA, 'mathematics');
 
     expect(screen.getByText('Mathematics for Aarya')).toBeOnTheScreen();
-    expect(screen.getByText('1 of 4 checked')).toBeOnTheScreen();
-    expect(screen.getByText('1 taught')).toBeOnTheScreen();
-    expect(screen.getByText('1 planned')).toBeOnTheScreen();
-    expect(screen.getByText('1 not started')).toBeOnTheScreen();
+    expect(screen.getByText('1 of 4 complete')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Checked: 7 of 20 Concepts')).toBeOnTheScreen();
   });
 
   it('shows how many Attempts a Chapter has, only when it has some, and opens its history', async () => {
@@ -347,7 +348,7 @@ describe('Chapters, finding one', () => {
     await waitFor(() => expect(screen.queryByText('Lines and Angles')).not.toBeOnTheScreen());
     expect(screen.getByText('Number Play')).toBeOnTheScreen();
     expect(screen.getByText('3', { includeHiddenElements: true })).toBeOnTheScreen();
-    expect(screen.getByText('1 of 4 checked')).toBeOnTheScreen();
+    expect(screen.getByText('1 of 4 complete')).toBeOnTheScreen();
   });
 
   it('says so when nothing matches, and shows everything again once cleared', async () => {

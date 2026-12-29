@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
@@ -21,7 +20,6 @@ internal sealed class SubjectService(
 ) : ISubjectService
 {
     private const int MaxSearchLength = 64;
-    private const int PlanReadsAtOnce = 4;
 
     public async Task<Page<Subject>> SubjectsAsync(Guid childId, int? limit, string cursor, CancellationToken cancellationToken)
     {
@@ -43,11 +41,13 @@ internal sealed class SubjectService(
         var manifest = await ClassAsync(child, board, cancellationToken);
         var chapters = manifest.ChaptersOf(subjectId) ?? throw new LanternException(LanternErrorCode.SubjectNotFound);
 
-        var attempts = await progress.AttemptsAsync(child.FamilyId, child.ChildId, [.. chapters.Select(chapter => chapter.ChapterId)], cancellationToken);
-        var worked = await WorkedAsync(child, board, attempts, cancellationToken);
+        var attempts = await progress.AttemptSummariesAsync(child.FamilyId, child.ChildId, [.. chapters.Select(chapter => chapter.ChapterId)], cancellationToken);
+        var worked = attempts.ToLookup(attempt => attempt.ChapterId);
         IReadOnlyList<ChapterEntry> entries =
         [
-            .. chapters.Select((chapter, index) => new ChapterEntry(chapter.WithNumber(index + 1), worked.GetValueOrDefault(chapter.ChapterId))),
+            .. chapters.Select((chapter, index) =>
+                new ChapterEntry(chapter.WithNumber(index + 1), new ChapterProgress([.. worked[chapter.ChapterId]], chapter.ConceptCount))
+            ),
         ];
         IReadOnlyList<ChapterEntry> matching = string.IsNullOrEmpty(search)
             ? entries
@@ -88,27 +88,6 @@ internal sealed class SubjectService(
         var child = await children.SingleAsync(childId, cancellationToken);
 
         return child.Status == ChildStatus.Deleting ? throw new LanternException(LanternErrorCode.ChildNotFound) : child;
-    }
-
-    private async Task<IReadOnlyDictionary<string, ChapterProgress>> WorkedAsync(
-        Child child,
-        BoardType board,
-        IReadOnlyList<AttemptProgress> attempts,
-        CancellationToken cancellationToken
-    )
-    {
-        var worked = new ConcurrentDictionary<string, ChapterProgress>();
-        await Parallel.ForEachAsync(
-            attempts.GroupBy(attempt => attempt.ChapterId),
-            new ParallelOptions { MaxDegreeOfParallelism = PlanReadsAtOnce, CancellationToken = cancellationToken },
-            async (chapter, token) =>
-            {
-                var concepts = await content.PlanAsync(child.FamilyId, board, child.ClassLevel, chapter.Key, token);
-                worked[chapter.Key] = new ChapterProgress([.. chapter], concepts.Count);
-            }
-        );
-
-        return worked;
     }
 
     private Task<ClassManifest> ClassAsync(Child child, BoardType board, CancellationToken cancellationToken) =>

@@ -17,15 +17,15 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
 
     private static readonly Chapter[] English =
     [
-        new("gepr101", "gepr1", 1, "A Bottle of Dew", "A story that starts from a small, ordinary thing."),
-        new("gepr102", "gepr1", 2, "A Tale of Two Birds", "Two birds, two ways of living."),
+        new("gepr101", "gepr1", 1, "A Bottle of Dew", "A story that starts from a small, ordinary thing.", null),
+        new("gepr102", "gepr1", 2, "A Tale of Two Birds", "Two birds, two ways of living.", null),
     ];
 
     private static readonly Chapter[] Mathematics =
     [
-        new("gegp101", "gegp1", 1, "Large Numbers", "Reading and writing big numbers."),
-        new("gegp102", "gegp1", 2, "Fractions", "Parts of a whole."),
-        new("gegp201", "gegp2", 1, "Shapes", "Flat shapes and their sides."),
+        new("gegp101", "gegp1", 1, "Large Numbers", "Reading and writing big numbers.", 3),
+        new("gegp102", "gegp1", 2, "Fractions", "Parts of a whole.", 3),
+        new("gegp201", "gegp2", 1, "Shapes", "Flat shapes and their sides.", 4),
     ];
 
     private static readonly (Subject Subject, Chapter[] Chapters)[] ClassSeven =
@@ -49,11 +49,11 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
             """
             {
               "items": [
-                { "chapterId": "gepr101", "number": 1, "title": "A Bottle of Dew",     "summary": "A story that starts from a small, ordinary thing.", "state": "not-started", "attemptCount": 0, "conceptsDone": null, "conceptCount": null },
-                { "chapterId": "gepr102", "number": 2, "title": "A Tale of Two Birds", "summary": "Two birds, two ways of living.",                    "state": "not-started", "attemptCount": 0, "conceptsDone": null, "conceptCount": null }
+                { "chapterId": "gepr101", "number": 1, "title": "A Bottle of Dew",     "summary": "A story that starts from a small, ordinary thing.", "state": "not-started", "action": "plan", "attemptCount": 0, "conceptsChecked": 0, "conceptCount": null },
+                { "chapterId": "gepr102", "number": 2, "title": "A Tale of Two Birds", "summary": "Two birds, two ways of living.",                    "state": "not-started", "action": "plan", "attemptCount": 0, "conceptsChecked": 0, "conceptCount": null }
               ],
               "nextCursor": null,
-              "progress": { "notStarted": 2, "planned": 0, "taught": 0, "checked": 0, "states": ["not-started", "not-started"] }
+              "progress": { "conceptsChecked": 0, "conceptCount": 0, "chaptersComplete": 0, "chapterCount": 2 }
             }
             """,
             await response.Content.ReadAsStringAsync()
@@ -232,28 +232,47 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
     }
 
     [Fact]
-    public async Task Get_ChaptersTheChildHasWorkedOn_CarryTheirStateAndConceptCounts_AndTheProgressCoversTheSubject()
+    public async Task Get_EveryChapter_CarriesItsConceptCountsAndAction_AndTheProgressCountsConceptsAcrossTheSubject()
     {
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client, BoardType.Cbse, 7);
         await StartAsync(child, "gegp101", concepts: 3);
-        await TaughtAsync(child, "gegp101", "c1", "c2", "c3");
-        await CheckAsync(child, "gegp101");
+        await OpenedAsync(child, "gegp101", "c1", "c2", "c3");
+        await CheckAsync(child, "gegp101", "c1", "c2", "c3");
         await StartAsync(child, "gegp102", concepts: 3);
-        await TaughtAsync(child, "gegp102", "c1", "c2", "c3");
-        await StartAsync(child, "gegp201", concepts: 4);
-        await TaughtAsync(child, "gegp201", "c1");
+        await OpenedAsync(child, "gegp102", "c1", "c2", "c3");
 
         var page = (await client.GetFromJsonAsync<JsonNode>(ChaptersOf(child, "mathematics")))!;
 
         Assert.Equal(
-            [("checked", 1, 3, 3), ("taught", 1, 3, 3), ("planned", 1, 1, 4)],
-            page["items"]!.AsArray().Select(item => ((string)item!["state"]!, (int)item["attemptCount"]!, (int)item["conceptsDone"]!, (int)item["conceptCount"]!))
+            [("checked", 1, 3, 3, "open-plan"), ("planned", 1, 0, 3, "continue"), ("not-started", 0, 0, 4, "plan")],
+            page["items"]!.AsArray()
+                .Select(item =>
+                    (
+                        (string)item!["state"]!,
+                        (int)item["attemptCount"]!,
+                        (int)item["conceptsChecked"]!,
+                        (int)item["conceptCount"]!,
+                        (string)item["action"]!
+                    )
+                )
         );
-        AssertJson(
-            """{ "notStarted": 0, "planned": 1, "taught": 1, "checked": 1, "states": ["checked", "taught", "planned"] }""",
-            page["progress"]!.ToJsonString()
-        );
+        AssertJson("""{ "conceptsChecked": 3, "conceptCount": 10, "chaptersComplete": 1, "chapterCount": 3 }""", page["progress"]!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task Get_AChapterWhoseManifestHasNoConceptCount_HasNone_AndTheProgressCountsOnlyTheConceptsItKnows()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client, BoardType.Cbse, 7);
+        await StartAsync(child, "gepr101", concepts: 2);
+        await CheckAsync(child, "gepr101", "c1");
+
+        var page = (await client.GetFromJsonAsync<JsonNode>(ChaptersOf(child, "english")))!;
+
+        Assert.Null(page["items"]![0]!["conceptCount"]);
+        Assert.Equal((1, "continue"), ((int)page["items"]![0]!["conceptsChecked"]!, (string)page["items"]![0]!["action"]!));
+        AssertJson("""{ "conceptsChecked": 0, "conceptCount": 0, "chaptersComplete": 0, "chapterCount": 2 }""", page["progress"]!.ToJsonString());
     }
 
     [Fact]
@@ -267,7 +286,7 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
 
         var first = (await client.GetFromJsonAsync<JsonNode>(ChaptersOf(child, "english")))!["items"]![0]!;
 
-        Assert.Equal(("planned", 2, 0), ((string)first["state"]!, (int)first["attemptCount"]!, (int)first["conceptsDone"]!));
+        Assert.Equal(("planned", 2, 0), ((string)first["state"]!, (int)first["attemptCount"]!, (int)first["conceptsChecked"]!));
     }
 
     [Fact]
@@ -298,8 +317,7 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
         var page = (await client.GetFromJsonAsync<JsonNode>(ChaptersOf(child, "mathematics", "?q=%20SHAPE")))!;
 
         Assert.Equal([("gegp201", 3)], page["items"]!.AsArray().Select(item => ((string)item!["chapterId"]!, (int)item["number"]!)));
-        Assert.Equal(3, page["progress"]!["states"]!.AsArray().Count);
-        Assert.Equal(1, (int)page["progress"]!["planned"]!);
+        Assert.Equal((3, 10), ((int)page["progress"]!["chapterCount"]!, (int)page["progress"]!["conceptCount"]!));
     }
 
     [Fact]
@@ -350,11 +368,13 @@ public sealed class ChaptersTests(AzuriteFixture azurite, SqlFixture sql, Cosmos
         await Seed.StartAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow);
     }
 
-    private Task TaughtAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds) =>
-        Seed.TaughtAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow, conceptIds);
+    private Task OpenedAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds) =>
+        Seed.OpenedAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow, conceptIds);
 
-    private Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId) =>
-        Seed.CheckAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow, ("c1", true), ("c2", false));
+    private Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId) => CheckAsync(child, chapterId, "c1", "c2");
+
+    private Task CheckAsync((Guid FamilyId, Guid ChildId) child, string chapterId, params string[] conceptIds) =>
+        Seed.CheckAsync(child.ChildId, chapterId, DateTimeOffset.UtcNow, [.. conceptIds.Select((id, index) => (id, index % 2 == 0))]);
 
     private static Uri ChaptersOf((Guid FamilyId, Guid ChildId) child, string subjectId, string query = "") =>
         new($"/v1/children/{child.ChildId}/subjects/{subjectId}/chapters{query}", UriKind.Relative);

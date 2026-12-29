@@ -115,17 +115,17 @@ internal static class LocalBoardMasters
         $$"""
         {"schema":"class-manifest-v1","board":"cbse","profileVersion":"cbse-v1","class":{{classLevel}},"subjects":[
           {"subjectId":"mathematics","name":"Mathematics","icon":"maths","chapterCount":2,"chapters":[
-            {"chapterId":"nbk{{classLevel}}101","bookId":"nbk{{classLevel}}1","number":1,"title":"One","summary":"About one."},
-            {"chapterId":"nbk{{classLevel}}102","bookId":"nbk{{classLevel}}1","number":2,"title":"Two","summary":"About two."}]}]}
+            {"chapterId":"nbk{{classLevel}}101","bookId":"nbk{{classLevel}}1","number":1,"title":"One","summary":"About one.","conceptCount":2},
+            {"chapterId":"nbk{{classLevel}}102","bookId":"nbk{{classLevel}}1","number":2,"title":"Two","summary":"About two.","conceptCount":2}]}]}
         """;
 
     private static string SscManifest(int classLevel) =>
         $$"""
         {"schema":"class-manifest-v1","board":"ssc","profileVersion":"ssc-v2","class":{{classLevel}},"subjects":[
           {"subjectId":"mathematics","name":"Mathematics","icon":"maths","chapterCount":1,"chapters":[
-            {"chapterId":"sbk{{classLevel}}-maths-01","bookId":"sbk{{classLevel}}-maths","number":1,"title":"One","summary":"About one."}]},
+            {"chapterId":"sbk{{classLevel}}-maths-01","bookId":"sbk{{classLevel}}-maths","number":1,"title":"One","summary":"About one.","conceptCount":2}]},
           {"subjectId":"english","name":"English","icon":"english","chapterCount":1,"chapters":[
-            {"chapterId":"sbk{{classLevel}}-english-01","bookId":"sbk{{classLevel}}-english","number":1,"title":"One","summary":"About one."}]}]}
+            {"chapterId":"sbk{{classLevel}}-english-01","bookId":"sbk{{classLevel}}-english","number":1,"title":"One","summary":"About one.","conceptCount":2}]}]}
         """;
 
     private static void Entry(StringBuilder catalog, string json) => catalog.Append(catalog.Length == 0 ? string.Empty : ",").Append(json);

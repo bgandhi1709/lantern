@@ -67,7 +67,9 @@ describe('Chapter history', () => {
 
     expect(await screen.findByText('Mathematics · Chapter 3')).toBeOnTheScreen();
     expect(screen.getByText('Number Play')).toBeOnTheScreen();
-    expect(screen.getByText('Now: Planned · Attempt 2 · 2 of 5 Concepts done')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Now: Planned · Attempt 2 · 2 of 5 Concepts checked'),
+    ).toBeOnTheScreen();
     expect(screen.getByText('2 attempts · 1 Check · every one is kept')).toBeOnTheScreen();
   });
 
@@ -78,8 +80,8 @@ describe('Chapter history', () => {
     expect(titles).toEqual(['Attempt 2', 'Attempt 1']);
     expect(screen.getByText('Planned 20 Oct')).toBeOnTheScreen();
     expect(screen.getByText('Planned 1 Oct')).toBeOnTheScreen();
-    expect(screen.getByText('2 of 5 Concepts done')).toBeOnTheScreen();
-    expect(screen.getByText('5 of 5 Concepts done')).toBeOnTheScreen();
+    expect(screen.getByText('2 of 5 Concepts checked')).toBeOnTheScreen();
+    expect(screen.getByText('5 of 5 Concepts checked')).toBeOnTheScreen();
   });
 
   it('says so for an Attempt with no Check, and shows each Check with its mark and wrong Concepts', async () => {
@@ -126,7 +128,7 @@ describe('Chapter history', () => {
     await user.press(screen.getByRole('button', { name: 'Try again' }));
 
     expect(
-      await screen.findByText('Now: Planned · Attempt 2 · 2 of 5 Concepts done'),
+      await screen.findByText('Now: Planned · Attempt 2 · 2 of 5 Concepts checked'),
     ).toBeOnTheScreen();
   });
 
@@ -135,7 +137,7 @@ describe('Chapter history', () => {
       attemptNumber: 25 - index,
       plannedAt: '2026-10-01T09:05:40+00:00',
       state: 'planned' as const,
-      conceptsDone: 0,
+      conceptsChecked: 0,
       conceptCount: 5,
       checks: [],
     }));

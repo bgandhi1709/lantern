@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { useStrings } from '../shared/i18n';
 import type { ChapterHeader } from './chapterHistoryApi';
-import { stateLine } from './chapterLabels';
+import { stateLineWithCount } from './chapterLabels';
 
 export function ChapterHistoryHeader({ chapter }: { chapter: ChapterHeader }) {
   const strings = useStrings().home;
@@ -16,7 +16,9 @@ export function ChapterHistoryHeader({ chapter }: { chapter: ChapterHeader }) {
       <Text accessibilityRole="header" className="lantern-screen-title">
         {chapter.title}
       </Text>
-      <Text className="lantern-chapter-meta">{text.now(stateLine(strings.chapters, chapter))}</Text>
+      <Text className="lantern-chapter-meta">
+        {text.now(stateLineWithCount(strings.chapters, chapter))}
+      </Text>
       <Text className="lantern-footnote">
         {text.totals(
           strings.chapters.attempts(chapter.attemptCount),

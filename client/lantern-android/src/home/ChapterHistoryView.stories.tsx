@@ -46,9 +46,10 @@ export const NoAttempts: Story = {
       meta: {
         ...NUMBER_PLAY_HEADER,
         state: 'not-started',
+        action: 'plan',
         attemptCount: 0,
         checkCount: 0,
-        conceptsDone: null,
+        conceptsChecked: 0,
         conceptCount: null,
       },
       loadingMore: false,

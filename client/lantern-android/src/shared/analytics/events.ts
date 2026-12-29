@@ -34,6 +34,7 @@ export const TAP_NAMES = [
   'start-plan',
   'continue-plan',
   'next-concept',
+  'start-plan-from-lesson',
   'open-settings',
   'change-appearance',
   'unlock',

@@ -21,8 +21,8 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
     private static readonly Chapter[] Sharing =
     [
-        new(PlanSeed.Chapter, PlanSeed.Book, 1, "Sharing Fairly", "Making equal groups."),
-        new(Unplanned, PlanSeed.Book, 2, "Measuring", "Longer and shorter."),
+        new(PlanSeed.Chapter, PlanSeed.Book, 1, "Sharing Fairly", "Making equal groups.", 2),
+        new(Unplanned, PlanSeed.Book, 2, "Measuring", "Longer and shorter.", null),
     ];
 
     private static readonly (Subject Subject, Chapter[] Chapters)[] ClassFive = [(new Subject("mathematics", "Mathematics", "maths", Sharing.Length), Sharing)];
@@ -275,7 +275,7 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
     }
 
     [Fact]
-    public async Task Start_ThePlanOfTheChapter_MakesItPlanned_WithAttemptOne_AndNoConceptTaught()
+    public async Task Start_ThePlanOfTheChapter_MakesItPlanned_WithAttemptOne_AndRecordsConceptOneOpened_WithNothingChecked()
     {
         using var client = Client(NewUid());
         var child = await ReadyChildAsync(client);
@@ -287,7 +287,8 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         AssertProgress(true, 1, await response.Content.ReadAsStringAsync());
         AssertProgress(true, 1, await client.GetStringAsync(ProgressOf(child.ChildId)));
         var chapter = await ChapterAsync(client, child.ChildId);
-        Assert.Equal(("planned", 1, 0), ((string)chapter["state"]!, (int)chapter["attemptCount"]!, (int)chapter["conceptsDone"]!));
+        Assert.Equal(("planned", 1, 0, "continue"), ((string)chapter["state"]!, (int)chapter["attemptCount"]!, (int)chapter["conceptsChecked"]!, (string)chapter["action"]!));
+        Assert.Equal([PlanSeed.First], (await ConceptRowsAsync(child.ChildId)).Select(row => row.ConceptId));
     }
 
     [Fact]
@@ -361,6 +362,140 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         Assert.Equal("not-started", await StateOfAsync(owner, child.ChildId));
     }
 
+    [Fact]
+    public async Task Progress_BeforeStart_ShowsConceptOneCurrent_AndNothingChecked()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var progress = await client.GetStringAsync(ProgressOf(child.ChildId));
+
+        AssertConcepts(PlanSeed.First, [(PlanSeed.First, false), (PlanSeed.Second, false)], progress);
+    }
+
+    [Fact]
+    public async Task Opened_AConceptOfAStartedPlan_RecordsIt_AndOpeningItAgain_OnlyMovesItsLastOpenedTime()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await StartAsync(client, child.ChildId);
+        var first = factory.Clock.GetUtcNow();
+
+        var opened = await OpenedAsync(client, child.ChildId, PlanSeed.First);
+        factory.Clock.Advance(TimeSpan.FromMinutes(5));
+        var again = await OpenedAsync(client, child.ChildId, PlanSeed.First);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (opened.StatusCode, again.StatusCode));
+        AssertConcepts(PlanSeed.First, [(PlanSeed.First, false), (PlanSeed.Second, false)], await again.Content.ReadAsStringAsync());
+        var row = Assert.Single(await ConceptRowsAsync(child.ChildId));
+        Assert.Equal((first, first.AddMinutes(5)), (row.OpenedAt, row.LastOpenedAt));
+    }
+
+    [Fact]
+    public async Task Opened_SeveralAtOnce_KeepOneRow()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await StartAsync(client, child.ChildId);
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => OpenedAsync(client, child.ChildId, PlanSeed.First)));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Single(await ConceptRowsAsync(child.ChildId));
+    }
+
+    [Fact]
+    public async Task Opened_ALaterConcept_WhileTheOneBeforeIsNotChecked_IsRecorded()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await StartAsync(client, child.ChildId);
+
+        var response = await OpenedAsync(client, child.ChildId, PlanSeed.Second);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal([PlanSeed.First, PlanSeed.Second], (await ConceptRowsAsync(child.ChildId)).Select(row => row.ConceptId).Order());
+    }
+
+    [Fact]
+    public async Task Progress_WithConceptOneChecked_MakesConceptTwoCurrent()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await StartAsync(client, child.ChildId);
+        await Seed.CheckAsync(child.ChildId, PlanSeed.Chapter, factory.Clock.GetUtcNow(), (PlanSeed.First, true));
+
+        var progress = await client.GetStringAsync(ProgressOf(child.ChildId));
+
+        AssertConcepts(PlanSeed.Second, [(PlanSeed.First, true), (PlanSeed.Second, false)], progress);
+        Assert.Equal("continue", (string)(await ChapterAsync(client, child.ChildId))["action"]!);
+    }
+
+    [Fact]
+    public async Task Progress_WithEveryConceptChecked_HasNoCurrentConcept_AndTheChapterOffersOpenPlan()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await StartAsync(client, child.ChildId);
+        await Seed.CheckAsync(child.ChildId, PlanSeed.Chapter, factory.Clock.GetUtcNow(), (PlanSeed.First, true), (PlanSeed.Second, false));
+
+        var progress = await client.GetStringAsync(ProgressOf(child.ChildId));
+
+        AssertConcepts(null, [(PlanSeed.First, true), (PlanSeed.Second, true)], progress);
+        Assert.Equal("open-plan", (string)(await ChapterAsync(client, child.ChildId))["action"]!);
+    }
+
+    [Fact]
+    public async Task Opened_OnAPlanNotStarted_RecordsNothing_AndAnswersNotStarted()
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+
+        var response = await OpenedAsync(client, child.ChildId, PlanSeed.First);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertProgress(false, null, await response.Content.ReadAsStringAsync());
+        Assert.Empty(await ConceptRowsAsync(child.ChildId));
+        Assert.Equal("not-started", await StateOfAsync(client, child.ChildId));
+    }
+
+    [Theory]
+    [InlineData("zzbk102-c1")]
+    [InlineData("zzzz")]
+    public async Task Opened_AConceptThePlanDoesNotHold_Is404ConceptNotFound_AndRecordsNothing(string conceptId)
+    {
+        using var client = Client(NewUid());
+        var child = await ReadyChildAsync(client);
+        await StartAsync(client, child.ChildId);
+        var started = await OpenedRowsAsync(child.ChildId);
+
+        var response = await OpenedAsync(client, child.ChildId, conceptId);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("concept-not-found", await response.ProblemCodeAsync());
+        Assert.Equal(started, await OpenedRowsAsync(child.ChildId));
+    }
+
+    [Fact]
+    public async Task Opened_AnotherFamilysChild_IsExactlyAsNotFoundAsAnIdThatDoesNotExist_AndRecordsNothing()
+    {
+        using var owner = Client(NewUid());
+        using var stranger = Client(NewUid());
+        var child = await ReadyChildAsync(owner);
+        await ReadyChildAsync(stranger);
+        await StartAsync(owner, child.ChildId);
+        var started = await OpenedRowsAsync(child.ChildId);
+        factory.Clock.Advance(TimeSpan.FromMinutes(5));
+
+        var theirs = await OpenedAsync(stranger, child.ChildId, PlanSeed.First);
+        var unknown = await OpenedAsync(stranger, Guid.NewGuid(), PlanSeed.First);
+
+        var theirText = await ProblemTextAsync(theirs);
+        Assert.Equal("child-not-found", theirText.Split('|')[^1]);
+        Assert.Equal((await ProblemTextAsync(unknown)).Split('|')[^1], theirText.Split('|')[^1]);
+        Assert.Equal(started, await OpenedRowsAsync(child.ChildId));
+    }
+
     public void Dispose() => factory.Dispose();
 
     private async Task<(Guid FamilyId, Guid ChildId)> ReadyChildAsync(HttpClient client)
@@ -380,6 +515,16 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
 
     private static Task<HttpResponseMessage> StartAsync(HttpClient client, Guid childId, string planId = PlanId) =>
         client.PostAsJsonAsync(ProgressOf(childId), new { planId });
+
+    private static Task<HttpResponseMessage> OpenedAsync(HttpClient client, Guid childId, string conceptId) =>
+        client.PostAsync(Of(childId, $"plan/progress/concepts/{conceptId}/opened"), null);
+
+    private ProgressSeed Seed => new(new SqlProbe(sql.ConnectionString));
+
+    private Task<List<ConceptProgressEntity>> ConceptRowsAsync(Guid childId) => new SqlProbe(sql.ConnectionString).RowsAsync<ConceptProgressEntity>(row => row.ChildId == childId);
+
+    private async Task<List<(string ConceptId, DateTimeOffset LastOpenedAt)>> OpenedRowsAsync(Guid childId) =>
+        [.. (await ConceptRowsAsync(childId)).Select(row => (row.ConceptId, row.LastOpenedAt)).Order()];
 
     private static async Task<JsonNode> ChapterAsync(HttpClient client, Guid childId)
     {
@@ -416,6 +561,17 @@ public sealed class PlansTests(AzuriteFixture azurite, SqlFixture sql, CosmosFix
         var progress = JsonNode.Parse(actual)!;
 
         Assert.Equal((started, attemptNumber), ((bool)progress["started"]!, (int?)progress["attemptNumber"]));
+    }
+
+    private static void AssertConcepts(string current, (string ConceptId, bool Checked)[] expected, string actual)
+    {
+        var progress = JsonNode.Parse(actual)!;
+
+        Assert.Equal(current, (string)progress["currentConceptId"]);
+        Assert.Equal(
+            expected,
+            progress["concepts"]!.AsArray().Select(concept => ((string)concept!["conceptId"]!, (bool)concept["checked"]!))
+        );
     }
 
     private static void AssertJson(string expected, string actual) =>

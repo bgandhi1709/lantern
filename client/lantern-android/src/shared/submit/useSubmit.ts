@@ -3,7 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { failureOf } from './saveFailure';
 import type { SaveFailure } from './saveFailure';
 
-export function useSubmit<Input>(run: (input: Input) => Promise<unknown>, onDone: () => void) {
+export type AfterDone = 'leaves' | 'stays';
+
+export function useSubmit<Input>(
+  run: (input: Input) => Promise<unknown>,
+  onDone: () => void,
+  afterDone: AfterDone = 'leaves',
+) {
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<SaveFailure | null>(null);
   const busy = useRef(false);
@@ -24,6 +30,7 @@ export function useSubmit<Input>(run: (input: Input) => Promise<unknown>, onDone
       await run(input);
       if (!mounted.current) return;
       onDone();
+      if (afterDone === 'stays') setSubmitting(false);
     } catch (error) {
       if (!mounted.current) return;
       setFailure(failureOf(error));

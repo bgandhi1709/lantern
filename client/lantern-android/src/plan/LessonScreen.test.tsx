@@ -1,9 +1,9 @@
 import '@testing-library/react-native/matchers';
-import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import { AccessibilityInfo } from 'react-native';
 
-import { api } from '../shared/api';
+import { api, ApiError } from '../shared/api';
 import { clearAll } from '../shared/storage';
 import { AARYA, answerLikeTheApi, registerFamilyOnThisPhone } from '../test/fakeFamily';
 import {
@@ -14,6 +14,7 @@ import {
   useVideoPlayer,
 } from '../test/fakeExpoVideo';
 import { fakeRestoredSession } from '../test/fakeFirebaseAuth';
+import { planProgress } from '../test/planFixtures';
 import { LessonScreen } from './LessonScreen';
 
 import { forgetPlans } from './planKeeper';
@@ -21,17 +22,27 @@ import { forgetPlans } from './planKeeper';
 jest.mock('../shared/api', () => jest.requireActual('../test/fakeApiModule'));
 
 const get = api.get as jest.Mock;
+const post = api.post as jest.Mock;
+const PROGRESS = `/v1/children/${AARYA}/chapters/zzbk101/plan/progress`;
 const onClose = jest.fn();
 
 async function openLesson(conceptId = 'zzbk101-c1') {
   answerLikeTheApi(get, await registerFamilyOnThisPhone());
+  return openLessonAsIs(conceptId);
+}
+
+async function openLessonAsIs(conceptId = 'zzbk101-c1') {
   fakeRestoredSession();
   const user = userEvent.setup();
   await render(
     <LessonScreen childId={AARYA} chapterId="zzbk101" conceptId={conceptId} onClose={onClose} />,
   );
   await screen.findByText('Before you start');
-  return { user, next: () => user.press(screen.getByRole('button', { name: 'Next' })) };
+  const next = () => user.press(screen.getByRole('button', { name: 'Next' }));
+  const toLastPage = async () => {
+    for (let page = 0; page < 5; page += 1) await next();
+  };
+  return { user, next, toLastPage };
 }
 
 const progress = () => screen.getByRole('progressbar').props.accessibilityLabel;
@@ -40,6 +51,8 @@ beforeEach(async () => {
   await clearAll();
   forgetPlans();
   get.mockReset();
+  post.mockReset();
+  post.mockResolvedValue(planProgress(true));
   onClose.mockReset();
   (api.source as jest.Mock).mockClear();
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
@@ -90,26 +103,107 @@ describe('A Concept, page by page', () => {
     expect(screen.getByRole('header', { name: /^Step 1/ })).toBeOnTheScreen();
   });
 
-  it('offers the next Concept at the end, and opens it at its first page', async () => {
-    const { user, next } = await openLesson();
-    for (let page = 0; page < 5; page += 1) await next();
+  it('records the Concept as opened when it opens', async () => {
+    await openLesson();
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        `${PROGRESS}/concepts/zzbk101-c1/opened`,
+        expect.anything(),
+        undefined,
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('offers the next Concept at the end, opens it at its first page and records it', async () => {
+    const { user, toLastPage } = await openLesson();
+    await toLastPage();
 
     await user.press(screen.getByRole('button', { name: 'Next Concept' }));
 
     expect(screen.getByText('Concept 2 of 3')).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Leftovers' })).toBeOnTheScreen();
     expect(progress()).toBe('Page 1 of 6');
+    expect(post.mock.calls.map(([path]) => path)).toEqual([
+      `${PROGRESS}/concepts/zzbk101-c1/opened`,
+      `${PROGRESS}/concepts/zzbk101-c2/opened`,
+    ]);
   });
 
-  it('ends the last Concept with Back to the Plan, and marks nothing', async () => {
-    const { user, next } = await openLesson('zzbk101-c3');
-    for (let page = 0; page < 5; page += 1) await next();
+  it('ends the last Concept with Back to the Plan', async () => {
+    const { user, toLastPage } = await openLesson('zzbk101-c3');
+    await toLastPage();
 
     await user.press(screen.getByRole('button', { name: 'Back to the Plan' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(api.post).not.toHaveBeenCalled();
-    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it('is a preview before Start, and Start this Plan starts it from the first page', async () => {
+    post.mockImplementation((path: string) =>
+      Promise.resolve(path === PROGRESS ? planProgress(true) : planProgress(false)),
+    );
+    const { user, toLastPage } = await openLesson();
+    await toLastPage();
+
+    expect(screen.getByText('Start the Plan to teach it')).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Start this Plan' }));
+
+    await waitFor(() => expect(progress()).toBe('Page 1 of 6'));
+    expect(post).toHaveBeenCalledWith(PROGRESS, expect.anything(), { planId: 'plan:zzbk101' });
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts the Plan from a later Concept at Concept 1, which the Start itself records', async () => {
+    post.mockImplementation((path: string) =>
+      Promise.resolve(path === PROGRESS ? planProgress(true) : planProgress(false)),
+    );
+    const { user, toLastPage } = await openLesson('zzbk101-c2');
+    await toLastPage();
+
+    await user.press(screen.getByRole('button', { name: 'Start this Plan' }));
+
+    await waitFor(() => expect(progress()).toBe('Page 1 of 6'));
+    expect(screen.getByText(/Concept 1 of/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('says Start failed, and starts on a second try', async () => {
+    let fail = true;
+    post.mockImplementation((path: string) => {
+      if (path !== PROGRESS) return Promise.resolve(planProgress(false));
+      return fail
+        ? Promise.reject(new ApiError('network', null))
+        : Promise.resolve(planProgress(true));
+    });
+    const { user, toLastPage } = await openLesson();
+    await toLastPage();
+
+    await user.press(screen.getByRole('button', { name: 'Start this Plan' }));
+    expect(await screen.findByText('The Plan could not be started. Try again.')).toBeOnTheScreen();
+    fail = false;
+    await user.press(screen.getByRole('button', { name: 'Start this Plan' }));
+
+    await waitFor(() => expect(progress()).toBe('Page 1 of 6'));
+  });
+
+  it('blocks nothing when opening the Concept cannot be recorded, and does not try it again', async () => {
+    post.mockRejectedValue(new ApiError('network', null));
+    answerLikeTheApi(get, await registerFamilyOnThisPhone());
+    const real = get.getMockImplementation();
+    get.mockImplementation((path: string, schema: unknown) =>
+      path.includes('/plan/progress')
+        ? Promise.reject(new ApiError('network', null))
+        : real?.(path, schema),
+    );
+    const { toLastPage } = await openLessonAsIs();
+    await toLastPage();
+
+    expect(screen.getByRole('button', { name: 'Next Concept' })).toBeEnabled();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 
   it('closes from any page', async () => {
@@ -127,7 +221,7 @@ describe('A Concept, page by page', () => {
     playersCreated.count = 0;
 
     for (let page = 0; page < 5; page += 1) await next();
-    expect(screen.getByRole('button', { name: 'Next Concept' })).toBeOnTheScreen();
+    expect(progress()).toBe('Page 6 of 6');
     expect(lastPlayer.current?.pause).toHaveBeenCalled();
 
     await user.press(screen.getByRole('button', { name: 'Back' }));

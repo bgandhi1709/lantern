@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Board } from '../registration';
 import { useDebouncedValue } from '../shared/paging/useDebouncedValue';
 import { usePagedList } from '../shared/paging/usePagedList';
+import { useReloadOnProgressChange } from '../shared/progress';
 import { writeValue } from '../shared/storage';
 import { fetchChaptersPage } from './chaptersApi';
 import { fetchSubjects } from './homeApi';
@@ -32,6 +33,7 @@ export function useChapters(initialChildId: string, initialSubjectId: string) {
     load: (cursor) => fetchChaptersPage(childId, subjectId ?? '', search, cursor),
   });
   const reloadList = list.reload;
+  useReloadOnProgressChange(subjectId !== null, reloadList);
 
   useEffect(() => {
     let cancelled = false;
