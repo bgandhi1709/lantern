@@ -13,6 +13,7 @@ public sealed class CatalogStartupTests(AzuriteFixture azurite, SqlFixture sql) 
     [InlineData("Cosmos:Endpoint", "")]
     [InlineData("Cosmos:Database", "")]
     [InlineData("Cosmos:ContentContainer", "")]
+    [InlineData("Cosmos:ChecksContainer", "")]
     [InlineData("Cosmos:ContentKeptMinutes", "0")]
     [InlineData("Cosmos:ContentKeptEntries", "0")]
     public void Start_WithoutWhereTheBoardContentIsOrHowMuchToKeep_Stops(string setting, string value)

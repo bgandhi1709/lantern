@@ -33,6 +33,12 @@ public sealed class ContentLayoutTests
     }
 
     [Fact]
+    public void CheckDocument_IsKeyedByItsCheckId()
+    {
+        Assert.Equal("check:0b2f7c1e-5d4a-4c3b-9e8f-1a2b3c4d5e6f", layout.CheckDocumentId(Guid.Parse("0b2f7c1e-5d4a-4c3b-9e8f-1a2b3c4d5e6f")));
+    }
+
+    [Fact]
     public void TheSchemaId_IsTheOneTheBuildWrites()
     {
         Assert.Equal("class-manifest-v1", layout.ClassManifestSchema);

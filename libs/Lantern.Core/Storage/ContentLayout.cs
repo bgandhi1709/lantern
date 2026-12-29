@@ -34,6 +34,9 @@ public sealed class ContentLayout
     public required string PlanDocumentPrefix { get; init; }
 
     [Required]
+    public required string CheckDocumentPrefix { get; init; }
+
+    [Required]
     public required string PlansFolderName { get; init; }
 
     [Required]
@@ -61,6 +64,8 @@ public sealed class ContentLayout
     public string ChapterDocumentId(string chapterId) => ChapterDocumentPrefix + chapterId;
 
     public string PlanDocumentId(string chapterId) => PlanDocumentPrefix + chapterId;
+
+    public string CheckDocumentId(Guid checkId) => string.Create(CultureInfo.InvariantCulture, $"{CheckDocumentPrefix}{checkId}");
 
     public string QuestionId(string conceptId, int number) =>
         string.Create(CultureInfo.InvariantCulture, $"{conceptId}{QuestionIdMarker}{number}");

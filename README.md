@@ -39,20 +39,21 @@ The diagram is [`docs/architecture/lantern-architecture.html`](docs/architecture
 | Parent app | Expo (React Native, TypeScript), Android first ([ADR-0007](docs/adr/0007-parent-app-in-expo.md)) |
 | Sign-in | Firebase Authentication (Google) |
 | Backend | ASP.NET on .NET 10 in Azure Container Apps, plus Azure Functions for queued actions |
-| Storage | Azure SQL (Family data), Cosmos DB (content), Blob (files), CloudAMQP (LavinMQ) for actions |
+| Storage | Azure SQL (Family data), Cosmos DB (content, Checks), Blob (files), CloudAMQP (LavinMQ) for actions |
 | AI | Claude through the Anthropic API, in a Node.js agent service (ADR-0008) |
 | Infrastructure | Bicep, deployed by GitHub Actions |
 
 ## Status
 
-- **Content.** The NCERT and SSC Books are in their containers; extracting them is a separate repository. Cosmos DB holds them as documents, loaded once by a one-off migration (ADR-0020, #205); every Child reads the shared copy, so a new Child has Subjects at once (#209).
-- **Family data.** Family, Parent, Child, Plan progress and the action ledger are in Azure SQL on the free offer, through EF Core and a Family filter; the release applies the schema with `Lantern.Migrator` (ADR-0021, #210 to #217, #229).
-- **Infrastructure.** UAT is deployed from Bicep by `api.yml` ([`infra/README.md`](infra/README.md)). Actions are published and subscribed on a CloudAMQP LavinMQ broker (ADR-0018, #176), each subscriber with its own done marker (#177); a failed action waits in a delay queue, is parked after 143 retries and raises a CloudAMQP alarm (#178); one trace through the broker follows (#179).
-- **API.** Register, `me`, Family and Child management (a Child is deleted behind an emailed Delete code, ADR-0019), Workspaces, Subjects, Chapters, a Chapter's Attempts and Checks, and a Chapter's whole Plan with each Concept's video and poster, Start, and each Concept opened are built (content from Cosmos DB, #206, #225, #230, #231), and the
+- **Content.** The NCERT and SSC Books are extracted in a separate repository and held in Cosmos DB as documents (ADR-0020, #205); every Child reads the shared copy (#209).
+- **Family data.** Family, Parent, Child, Plan progress and the action ledger are in Azure SQL (free offer) through EF Core and a Family filter; `Lantern.Migrator` applies the schema (ADR-0021, #229).
+- **Infrastructure.** UAT is deployed from Bicep by `api.yml` ([`infra/README.md`](infra/README.md)). Actions run on a CloudAMQP LavinMQ broker (ADR-0018, #176), each subscriber with its own done marker (#177); a failed action is retried through a delay queue, then parked with an alarm (#178).
+- **API.** Register, `me`, Family and Child management (deleting a Child needs an emailed Delete code, ADR-0019), Workspaces, Subjects, Chapters, a Chapter's history, and its Plan with each Concept's video and poster, Start and each Concept opened are built (#206, #225, #230, #231); the
   end-to-end tests gate each release. Run it locally with [`deploy/local/README.md`](deploy/local/README.md).
 - **Parent app.** Sign-in, registration, Home, Add a child, Chapters (Concepts checked, search, history), the Plan with Start and each Concept's stage (#225, #230, #231), Unlock, Settings and anonymous usage
   numbers after Consent are built ([`client/lantern-android/README.md`](client/lantern-android/README.md)).
-- **Next.** Finish Plan mode (milestone "Pilot - Plan mode"), then Ask and Check.
+- **Check.** Milestone "Pilot - Check" (spec #241, D156): `CheckRepository` stores a Check through its four steps in the `checks` container (#242); SQL, Claude's operations, the actions and screens follow.
+- **Next.** The Concept gear (#243 to #251), then the rest of Plan mode and Ask.
 
 How we work (cycle, skills, standards) is in [`docs/agents/workflow.md`](docs/agents/workflow.md) and
 [`CODING_STANDARDS.md`](CODING_STANDARDS.md). Decisions are in

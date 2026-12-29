@@ -12,6 +12,8 @@ public enum LanternErrorCode
     ChapterNotFound,
     ChapterNotPlanned,
     ChildNotFound,
+    CheckNotFound,
+    CheckOutOfStep,
     CodeAttemptsUsed,
     CodeExpired,
     CodeTooSoon,

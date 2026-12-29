@@ -18,13 +18,13 @@ internal static class LocalBoardContent
 
     public static async Task LoadAsync(BlobServiceClient blobs, StorageOptions catalog, CosmosClient cosmos, CosmosOptions options, ContentLayout layout, CancellationToken cancellationToken)
     {
-        var content = await CreateContentAsync(cosmos, options, cancellationToken);
+        var content = await CreateContainersAsync(cosmos, options, cancellationToken);
 
         await LoadBoardAsync(blobs.GetBlobContainerClient(catalog.NcertContainer), BoardType.Cbse, content, layout, cancellationToken);
         await LoadBoardAsync(blobs.GetBlobContainerClient(catalog.SscContainer), BoardType.Ssc, content, layout, cancellationToken);
     }
 
-    private static async Task<Container> CreateContentAsync(CosmosClient cosmos, CosmosOptions options, CancellationToken cancellationToken)
+    private static async Task<Container> CreateContainersAsync(CosmosClient cosmos, CosmosOptions options, CancellationToken cancellationToken)
     {
         var deadline = DateTimeOffset.UtcNow.Add(EmulatorStartTimeout);
         while (true)
@@ -32,6 +32,8 @@ internal static class LocalBoardContent
             try
             {
                 Database database = await cosmos.CreateDatabaseIfNotExistsAsync(options.Database, cancellationToken: cancellationToken);
+
+                await database.CreateContainerIfNotExistsAsync(options.ChecksContainer, "/childId", cancellationToken: cancellationToken);
 
                 return await database.CreateContainerIfNotExistsAsync(options.ContentContainer, "/classKey", cancellationToken: cancellationToken);
             }

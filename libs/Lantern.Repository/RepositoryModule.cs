@@ -7,6 +7,7 @@ using Lantern.Core.Storage;
 using Lantern.Repository.Filter;
 using Lantern.Repository.UnitOfWork;
 using Mapster;
+using MapsterMapper;
 using Microsoft.Azure.Cosmos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -85,6 +86,17 @@ public static class RepositoryModule
                 serviceProvider.GetRequiredService<ContentLayout>(),
                 serviceProvider.GetRequiredKeyedService<IMemoryCache>(ContentRepository.CacheKey),
                 TimeSpan.FromMinutes(options.ContentKeptMinutes)
+            );
+        });
+        services.TryAddScoped<ICheckRepository>(serviceProvider =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<CosmosOptions>>().Value;
+
+            return new CheckRepository(
+                serviceProvider.GetRequiredService<CosmosClient>().GetContainer(options.Database, options.ChecksContainer),
+                serviceProvider.GetRequiredService<IJsonService>(),
+                serviceProvider.GetRequiredService<ContentLayout>(),
+                serviceProvider.GetRequiredService<IMapper>()
             );
         });
         services.AddSingleton<IRegister, RepositoryProfile>();

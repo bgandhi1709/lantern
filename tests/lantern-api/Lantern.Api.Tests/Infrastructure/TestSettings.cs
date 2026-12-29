@@ -22,4 +22,6 @@ internal static class TestSettings
     public static string CosmosDatabase => Root["Cosmos:Database"];
 
     public static string CosmosContentContainer => Root["Cosmos:ContentContainer"];
+
+    public static string CosmosChecksContainer => Root["Cosmos:ChecksContainer"];
 }

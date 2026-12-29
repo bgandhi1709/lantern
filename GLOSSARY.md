@@ -151,7 +151,7 @@ One pass at a Plan that ends in one Check. The Parent taps Start to begin the fi
 _Avoid_: Round, session
 
 **Concept stage**:
-Where a Concept stands in an Attempt: not checked, or Checked (its Check questions were answered). Opening a Concept is recorded but does not change its stage. The current Concept is the first one not Checked.
+Where a Concept stands in an Attempt: not checked, or Checked (its latest Concept Check is Locked). There is no Taught stage. Opening a Concept is recorded but does not change its stage. The current Concept is the first one not Checked, and the next Concept opens only once the one before it is Checked.
 _Avoid_: Done, complete (for a Concept)
 
 **Chapter state**:
@@ -171,11 +171,39 @@ One or two quick questions the Parent asks right after a Concept, on what was ju
 _Avoid_: Quiz, mini quiz, Check
 
 **Check**:
-The Parent's assessment, at the end of an Attempt, of whether the teaching landed. Its questions are new each time, drawn from across the Concepts taught in the Attempt, never repeating a Recall or an earlier Check's question; the Parent asks each aloud and marks it right or wrong. Each question keeps its Concept, so a Check scores the Chapter and each Concept. Lantern never sets a pass mark: the Parent decides whether a score is enough.
-_Avoid_: Test, quiz, exam, assessment
+Questions that confirm a Child understood what was taught: Claude writes them, each with its expected answer, from the book's Concepts, never repeating a question the Child was asked on the Chapter; the Child answers aloud; Claude marks each answer; the Parent reviews the marks and locks the Check. A Check is attached to a gear: a Concept (the **Concept Check**), later a Plan or a Chapter. Every gear uses the same Check, the same four steps and the same two Claude operations. Lantern never sets a pass mark: the Parent decides whether a score is enough.
+_Avoid_: Test, quiz, exam
+
+**Concept Check**:
+The Check of one Concept, prepared in the background when the Parent opens the Concept's lesson and taken at its end: five questions, or as few as three when a small Chapter runs out of new ones. A Concept can be taught and checked again as often as the Parent chooses; a re-check runs the same four steps.
+_Avoid_: Quick check, Concept quiz
+
+**Check paper**:
+Everything one Check holds, in one place: its questions with their expected answers, the Child's answers, Claude's Assessment and the Parent's Review, each added by its step.
+_Avoid_: Check document (the stored form), test paper
+
+**Check step**:
+Where a Check stands: Created (questions written), Answered (every answer sent, once), Assessed (Claude marked them) and Locked (the Parent confirmed). Every Check, first or re-check, goes through all four in order; each is refused unless the Check is at the step before, and a Locked Check never changes.
+_Avoid_: Status, state (for a Check)
+
+**Assessment**:
+Claude's mark on each answer of a Check: Right, Wrong or Unclear, with a confidence (Low, Medium or High). Claude says Unclear rather than guess. The Parent's review has the final word.
+_Avoid_: Grading, score (for the marks)
+
+**Review**:
+The Parent's pass over an Assessment before locking it: the Parent sees each question with its expected answer, Claude's mark and confidence, changes any mark they disagree with, and must resolve every Unclear to Right or Wrong.
+_Avoid_: Approval, moderation
+
+**Override**:
+A mark the Parent changed in Review. Only an override is kept as the Parent's mark; an answer the Parent left takes Claude's.
+_Avoid_: Correction, edit
+
+**Agreement rate**:
+The share of Claude's Right and Wrong marks the Parent kept, by confidence, over Locked Checks. Unclear marks are reported apart. The target is at least 80%.
+_Avoid_: Accuracy (of Claude)
 
 **Concept score**:
-The share of a Concept's questions the Child got right in the latest Check of its Chapter's newest checked Plan. After a Regenerate, the previous Plan's score stands until the new Plan is checked. Earlier Checks stay in the History but do not count.
+The share right in a Concept's latest Locked Concept Check, counting the Parent's override where she made one. Earlier Checks stay in the History but do not count.
 _Avoid_: Concept accuracy, mastery
 
 **Done**:

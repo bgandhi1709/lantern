@@ -1,5 +1,7 @@
 # Lantern stores each kind of data where it fits: Azure SQL, Cosmos DB and Blob
 
+**Amended by D156 (spec #241).** Cosmos DB also holds Checks: a `checks` container partitioned on `/childId` at 400 RU/s, one `check:{CheckId}` document per Check, while `content` drops to 600 RU/s so the account stays inside the free 1,000. The apps write Cosmos DB for the first time: the managed identity the API and Functions share is a Data Contributor on `checks` only and stays a reader everywhere else. `CheckRepository` is the only class holding the container, and replaces a document only with its ETag.
+
 **Amended by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** ADR-0021 records the SQL design. Table Storage is gone.
 
 Lantern held everything in Table Storage and Blob. A Child's whole Class was copied into the Family's own storage

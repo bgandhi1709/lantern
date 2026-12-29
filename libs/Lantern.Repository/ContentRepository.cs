@@ -1,4 +1,3 @@
-using System.Net;
 using Lantern.Core.Constants;
 using Lantern.Core.Exceptions;
 using Lantern.Core.Models;
@@ -100,18 +99,10 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
 
     private async Task<ClassManifest> ReadClassAsync(string classKey, CancellationToken cancellationToken)
     {
-        using var response = await content.ReadItemStreamAsync(layout.ClassDocumentId(classKey), new PartitionKey(classKey), cancellationToken: cancellationToken);
-
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            throw new LanternException(LanternErrorCode.ContentNotReady);
-        }
-
-        response.EnsureSuccessStatusCode();
-        using var reader = new StreamReader(response.Content);
-        var manifest =
-            json.Deserialize<ClassDocument>(await reader.ReadToEndAsync(cancellationToken))?.Manifest
-            ?? throw new InvalidOperationException($"The class document {classKey} has no manifest.");
+        var stored =
+            await content.ReadDocumentAsync<ClassDocument>(layout.ClassDocumentId(classKey), new PartitionKey(classKey), json, cancellationToken)
+            ?? throw new LanternException(LanternErrorCode.ContentNotReady);
+        var manifest = stored.Document.Manifest ?? throw new InvalidOperationException($"The class document {classKey} has no manifest.");
         manifest.EnsureSchema(layout.ClassManifestSchema);
 
         return manifest.EnsureChaptersMatchCounts();
@@ -172,17 +163,5 @@ internal sealed class ContentRepository(Container content, IJsonService json, Co
     }
 
     private async Task<T> ReadAsync<T>(string id, string classKey, CancellationToken cancellationToken)
-        where T : class
-    {
-        using var response = await content.ReadItemStreamAsync(id, new PartitionKey(classKey), cancellationToken: cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-
-        response.EnsureSuccessStatusCode();
-        using var reader = new StreamReader(response.Content);
-
-        return json.Deserialize<T>(await reader.ReadToEndAsync(cancellationToken));
-    }
+        where T : class => (await content.ReadDocumentAsync<T>(id, new PartitionKey(classKey), json, cancellationToken))?.Document;
 }

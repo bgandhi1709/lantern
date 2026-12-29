@@ -1,5 +1,7 @@
 # The agents run in a Node.js service with a read-only identity, called with a run id
 
+**Amended by D156 (spec #241).** The Check runs as two operations, `generate_check` and `assess_check`, each one structured-output call on `claude-haiku-5-5` with effort set explicitly, not the Tool Runner. `Lantern.Functions` calls them over internal HTTP and sends everything a call needs in the request, so the service reads no store for them; Claude never sees or returns a Child or Family id, and counts, Concept ids, repeats and lengths are checked in code after each call.
+
 **Amended by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** The agent service has no SQL sign-in. It reads only the `content` container in Cosmos DB; a run's Family and Child data reach it through `Lantern.Api`, the only writer.
 
 Plan, Ask and Check agents run in `lantern-agents`, a Node.js + TypeScript (strict) app in its own Container App in the existing environment, with internal ingress only. It calls the Anthropic API directly through the official TypeScript SDK's Tool Runner, with Claude Haiku 4.5 and the Chapter as a cached prefix. `Lantern.Api` and `Lantern.Functions` remain the only writers.

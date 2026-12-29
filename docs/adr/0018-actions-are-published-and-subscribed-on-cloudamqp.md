@@ -1,5 +1,7 @@
 # Actions are published and subscribed on CloudAMQP
 
+**Amended by D156 (spec #241).** Two more action types: `generate-check`, published when a Concept's lesson opens, and `assess-check`, published when a Check's answers arrive. Their Functions call `lantern-agents` and write the Check's next step; a failed assessment leaves the Check Answered and the ledger's resend retries it.
+
 **Amended by [ADR-0021](0021-family-data-in-azure-sql.md) (D140).** A subscriber marks an action done by adding its own `action_done` row, which replaces the `DoneBy` list and its ETag check.
 
 Supersedes [ADR-0004](0004-actions-through-service-bus-and-functions.md) for the transport, the dispatcher and the retry

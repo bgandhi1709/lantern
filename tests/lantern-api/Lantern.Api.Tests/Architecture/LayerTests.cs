@@ -42,30 +42,29 @@ public sealed class LayerTests
         Assert.All(entities, entity => Assert.False(entity.IsPublic, $"{entity.Name} is public"));
     }
 
-    // Each Azure client has exactly one owner; everything else goes through it.
-    public static TheoryData<Type, string> ClientOwners =>
+    public static TheoryData<Type, string[]> ClientOwners =>
         new()
         {
-            { typeof(LanternContext), "UnitOfWork`1" },
-            { typeof(BlobContainerClient), "*Store" },
-            { typeof(BlobServiceClient), "*Store" },
-            { typeof(CosmosClient), "ContentRepository" },
-            { typeof(Container), "ContentRepository" },
-            { typeof(IConnection), "RabbitMqPublishingService" },
-            { typeof(IChannel), "RabbitMqPublishingService" },
-            { typeof(EmailClient), "AcsEmailService" },
+            { typeof(LanternContext), ["UnitOfWork`1"] },
+            { typeof(BlobContainerClient), ["*Store"] },
+            { typeof(BlobServiceClient), ["*Store"] },
+            { typeof(CosmosClient), ["ContentRepository"] },
+            { typeof(Container), ["ContentRepository", "CheckRepository"] },
+            { typeof(IConnection), ["RabbitMqPublishingService"] },
+            { typeof(IChannel), ["RabbitMqPublishingService"] },
+            { typeof(EmailClient), ["AcsEmailService"] },
         };
 
     [Theory]
     [MemberData(nameof(ClientOwners))]
-    public void AnAzureClient_IsHeldOnlyByItsOwner(Type client, string owner)
+    public void AnAzureClient_IsHeldOnlyByItsOwners(Type client, string[] owners)
     {
         var holders = LanternAssemblies.Concrete
             .Where(type => type != client && Holds(type, client))
             .Select(type => type.Name)
             .Distinct();
 
-        Assert.All(holders, holder => Assert.True(owner.StartsWith('*') ? holder.EndsWith(owner[1..], StringComparison.Ordinal) : holder == owner, $"{holder} holds {client.Name}; only {owner} may."));
+        Assert.All(holders, holder => Assert.True(owners.Any(owner => owner.StartsWith('*') ? holder.EndsWith(owner[1..], StringComparison.Ordinal) : holder == owner), $"{holder} holds {client.Name}; only {string.Join(" or ", owners)} may."));
     }
 
     [Theory]
